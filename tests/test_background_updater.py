@@ -6,7 +6,6 @@ from unittest.mock import patch
 
 import background_updater
 import platform_utils
-from platform_utils import get_status_file
 
 
 class BackgroundUpdaterHelpersTests(unittest.TestCase):
@@ -49,8 +48,6 @@ class BackgroundUpdaterHelpersTests(unittest.TestCase):
                          largest_monitor_size(config))
 
     def test_load_custom_playlist_reads_and_removes(self):
-        status_path = Path(get_status_file(
-            "pictureframe_custom_playlist.json"))
         with tempfile.TemporaryDirectory() as directory:
             prepared = Path(directory) / "static" / "prepared"
             (prepared / "usb").mkdir(parents=True)
@@ -129,6 +126,7 @@ class BackgroundUpdaterLoopTests(unittest.TestCase):
 
         def fake_sleep(_seconds):
             if commands:
+                commands.pop()
                 platform_utils.enqueue_slideshow_command(
                     "next", process="background")
             wake_ups.pop()
@@ -172,9 +170,6 @@ class BackgroundUpdaterLoopTests(unittest.TestCase):
                                   side_effect=fake_sleep), \
                      patch.object(platform_utils, "get_slideshow_command_dir",
                                   side_effect=fake_command_dir):
-                    for _ in commands:
-                        platform_utils.enqueue_slideshow_command(
-                            "next", process="background")
                     try:
                         background_updater.start_background_updater()
                     except WakeUp:

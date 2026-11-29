@@ -499,7 +499,6 @@ def scan_wifi_networks():
     try:
         subprocess.run(["sudo", "-n", "nmcli", "device", "wifi", "rescan"],
                        timeout=15, check=False)
-        import re
         result = subprocess.check_output(
             ["nmcli", "-t", "-f", "SSID,SIGNAL,SECURITY", "device", "wifi", "list"],
             text=True, stderr=subprocess.DEVNULL, timeout=15
@@ -684,7 +683,7 @@ def generate_update_script(app_dir, startup_script="start_pictureframe.sh"):
 
     Returns ``(script_path: str, content: str)`` or ``(None, "")`` on failure.
     """
-    import tempfile, os, json
+    import tempfile
     app_dir_str = str(app_dir)
 
     script_content = '''#!/usr/bin/env python3

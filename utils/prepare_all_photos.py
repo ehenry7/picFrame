@@ -1,13 +1,12 @@
 import os
-from PIL import Image, ImageFilter, ImageDraw, ImageFont, ImageOps
+from PIL import Image, ImageFilter, ImageOps
 import json
 try:
     import pillow_heif
     HEIF_SUPPORT = True
 except ImportError:
     HEIF_SUPPORT = False
-import subprocess, sys
-from utils.config import load_config
+import subprocess
 import piexif
 from utils.image_filters import create_polaroid_effect, create_postcard_effect
 from utils.photo_crop import apply_crop, load_crops

@@ -1,7 +1,6 @@
 """Install or repair the current user's console-to-Sway frame launcher."""
 
 import argparse
-import os
 from pathlib import Path
 import re
 import shlex

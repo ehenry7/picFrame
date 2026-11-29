@@ -44,6 +44,7 @@ class WeekendScheduleTests(unittest.TestCase):
             namespace = {
                 "datetime": clock, "logger": Mock(), "load_config": lambda: config,
                 "jsonify": lambda value: value, "APP_INSTANCE_ID": "test",
+                "APP_VERSION": "test",
                 "is_slideshow_running": lambda: False,
                 "is_display_process_running": lambda: False,
             }

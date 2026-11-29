@@ -6,7 +6,6 @@ Usage:
     python stop.py --dry-run  # list what would be killed without killing
 """
 
-import os
 import sys
 import time
 import tempfile

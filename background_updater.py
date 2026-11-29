@@ -11,13 +11,11 @@ os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 import json
 import logging
 import signal
-import sys
 import time
 from datetime import datetime
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-import pygame
 
 from platform_utils import (
     get_pid_file,
@@ -41,8 +39,6 @@ WALLPAPER_BASENAME = "desktop_background"
 LOGS_DIR = BASE_DIR / "logs"
 LOGS_DIR.mkdir(exist_ok=True)
 
-
-import logging  # noqa: E402  (already imported at the top)
 
 class EmojiFormatter(logging.Formatter):
     """Format log records with an emoji based on their severity."""
@@ -204,7 +200,7 @@ def start_background_updater():
         save_surface_atomic,
         warm_up_overlays,
     )
-    from utils.wallpaper_manager import get_monitors, set_wallpaper
+    from utils.wallpaper_manager import get_monitors
 
     logger.info("🖼️ Background updater starting.")
 
@@ -227,13 +223,13 @@ def start_background_updater():
 
     # System tray icon (Windows/Linux desktop).  Provides quick access to
     # settings, photo controls, and exit.  Disabled on headless Pi.
-    tray_icon = None
+    _tray_icon = None
     if os.name == "nt" or os.environ.get("DISPLAY"):
         try:
             def _on_exit():
                 global _exit_requested
                 _exit_requested = True
-            tray_icon = start_tray_icon(exit_callback=_on_exit)
+            _tray_icon = start_tray_icon(exit_callback=_on_exit)
         except Exception as exc:
             logger.debug("Tray icon not started: %s", exc)
 
@@ -452,7 +448,6 @@ def _is_background_updater_pid(pid):
 
 
 def main():
-    import psutil
 
     # Single-instance guard. CAUTION: the process manager
     # (utils/slideshow_manager.py) writes our PID file right after spawning

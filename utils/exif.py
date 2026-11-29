@@ -1,4 +1,4 @@
-from PIL import Image, ExifTags
+from PIL import ExifTags
 from datetime import datetime
 
 def get_rotation_angle(image):

@@ -13,6 +13,7 @@ from werkzeug.test import Client
 from werkzeug.wrappers import Response
 
 from utils import metadata_utils
+from utils.frames import FRAME_STYLES
 from utils.path_utils import to_static_url_path
 
 
@@ -172,6 +173,7 @@ class PhotoMetadataTests(unittest.TestCase):
             "VIDEO_EXTENSIONS": (".mp4",), "get_photo_metadata": metadata_utils.get_photo_metadata,
             "format_photo_metadata": metadata_utils.format_photo_metadata,
             "format_preview_location": metadata_utils.format_preview_location,
+            "FRAME_STYLES": FRAME_STYLES,
             "_": lambda message: message,
         }
         source = Path(__file__).resolve().parents[1] / "app.py"

@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import sys
 import threading
+import time
 import unittest
 from unittest.mock import Mock, patch
 
@@ -36,7 +37,7 @@ class SlideshowNavigationTests(unittest.TestCase):
                      if isinstance(node, ast.FunctionDef) and node.name in names]
         self.assertEqual(len(functions), len(names))
         self.state = {
-            "pygame": pygame, "Image": Image, "sys": sys, "logger": Mock(),
+            "pygame": pygame, "Image": Image, "sys": sys, "time": time, "logger": Mock(),
             "IS_LINUX": True, "paused": False, "next_photo_requested": False,
             "previous_photo_requested": False, "update_status_file": Mock(),
             "get_pi_model": lambda: 4, "get_photo_metadata": lambda _: {},

@@ -10,8 +10,6 @@ Requires ``pystray`` and ``Pillow``.
 """
 
 import logging
-import os
-import subprocess
 import threading
 import webbrowser
 from pathlib import Path

@@ -1,4 +1,3 @@
-import os
 import shutil
 from pathlib import Path
 from PIL import Image, ImageEnhance, ImageOps, ImageFilter, ImageDraw, ImageFont, ImageChops
@@ -564,14 +563,12 @@ def add_text_to_polaroid(polaroid_path_str, text):
 
     # Content coordinates (left, top, right, bottom).
     content_x, content_y, content_right, content_bottom = content_bbox
-    content_width = content_right - content_x
     content_height = content_bottom - content_y
 
     # Set the frame color and bottom-margin dimensions.
     frame_color = (255, 253, 248) # Must match the frame color.
     # Padding is relative to the Polaroid *content* size, not the screen.
     padding_bottom = int(content_height * 0.18)
-    padding_sides = int(content_height * 0.05)
 
     # 1. Clear the old text by redrawing the bottom margin of the Polaroid.
     draw.rectangle([content_x, content_bottom - padding_bottom, content_right, content_bottom], fill=frame_color)

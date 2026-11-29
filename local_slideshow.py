@@ -9,14 +9,12 @@ os.environ["PYGAME_BLEND_ALPHA_SDL2"] = "1"
 import pygame
 import traceback
 import requests
-from PIL import Image, ImageOps, ImageFilter, ImageDraw
+from PIL import Image, ImageOps
 from utils.frames import FRAME_STYLES
 import signal
 import re
 import socket
 import subprocess, sys
-import glob
-import collections
 import math
 import queue
 import threading
@@ -29,7 +27,7 @@ import logging
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from utils.text_drawer import draw_text_with_outline
-from utils.metadata_utils import get_photo_metadata, load_photo_metadata_cache, format_photo_metadata
+from utils.metadata_utils import get_photo_metadata, format_photo_metadata
 from utils.config_manager import load_config
 from utils.country_flags import country_flags
 from utils.slideshow_fonts import load_font, clear_font_cache
@@ -151,7 +149,7 @@ def load_country_codes():
                 # Reverse mapping: country name → ISO code (e.g. "France" → "fr").
                 _country_codes_cache = {name.lower(): iso for iso, name in codes.items()}
         except FileNotFoundError:
-            logger.info(f"⚠️  country_codes.json missing from config/")
+            logger.info("⚠️  country_codes.json missing from config/")
             _country_codes_cache = {}
         except Exception as e:
             logger.info(f"❌ Error loading country_codes.json: {e}")
@@ -1109,7 +1107,6 @@ def draw_overlay(screen, screen_width, screen_height, config, main_font, photo_m
     show_clock = config.get("show_clock", False)
     if show_clock or config.get("show_weather", False):
         separator = "  |  "
-        icon_padding = 10
 
         # --- Prepare the items to display ---
         elements = []
@@ -1637,10 +1634,8 @@ def display_photo_with_pan_zoom(screen, pil_image, screen_width, screen_height, 
                     draw_pause_icon(screen, screen_width, screen_height)
                     pygame.display.flip()
                     last_frame_key = frame_key
-                was_paused = False
                 while paused:
                     config = load_config() # Reload to respond immediately to the button.
-                    was_paused = True
                     handle_slideshow_events(screen_width)
                     if next_photo_requested or previous_photo_requested: return
 
@@ -1828,6 +1823,10 @@ def display_video(screen, video_path, screen_width, screen_height, config, main_
             except FileNotFoundError:
                 logger.info("[Audio] WARNING: 'amixer' not found. Volume cannot be adjusted.")
                    # Also pass the volume to mpv.
+            # Route audio to the ALSA device chosen in the UI. "auto" lets mpv decide.
+            audio_device = {"hdmi": "alsa/hdmi", "jack": "alsa/Headphones"}.get(audio_output)
+            if audio_device:
+                command.append(f'--audio-device={audio_device}')
             command.extend([f'--volume={audio_volume}', '--no-mute'])
         else:
              command.append('--no-audio')
@@ -1881,7 +1880,7 @@ def display_video(screen, video_path, screen_width, screen_height, config, main_
             time.sleep(0.1)
             
             try:
-                result = subprocess.run(
+                subprocess.run(
                     cmd_to_run, 
                     check=True, 
                     env=os.environ.copy(), 
@@ -1921,7 +1920,7 @@ def display_video(screen, video_path, screen_width, screen_height, config, main_
         # This is essential so Pygame can play audio later,
         # and maintain a consistent state.
         if audio_enabled and pi_model not in [1, 2, 3, 4, 5]:
-            logger.info(f"📸 Re-initializing pygame.mixer.")
+            logger.info("📸 Re-initializing pygame.mixer.")
             try:
                 pygame.mixer.init()
             except pygame.error as e:
@@ -1939,7 +1938,7 @@ def start_slideshow():
     global _current_background_music
     photo_loader = ThreadPoolExecutor(max_workers=2, thread_name_prefix="slideshow-photo")
     try:
-        logger.debug(f"📸 Starting slideshow initialization.")
+        logger.debug("📸 Starting slideshow initialization.")
         config = load_config()
         logger.info("[startup] config loaded in %.0f ms", (time.monotonic() - _t0) * 1000)
         logger.debug(f"📸 Config loaded. show_clock: {config.get('show_clock')}, show_weather: {config.get('show_weather')}")
@@ -1947,7 +1946,7 @@ def start_slideshow():
       
         
         time.sleep(0.5)
-        logger.debug(f"📸 Waiting 0.5s for stabilization ")
+        logger.debug("📸 Waiting 0.5s for stabilization ")
         logger.info("[startup] stabilization wait done at %.1fs", time.monotonic() - _t0)
         
         # ✅ NEW: Initialize only the display and font modules to save CPU (avoid initializing the mixer).
@@ -1962,14 +1961,14 @@ def start_slideshow():
         logger.info("[startup] display.init done at %.1fs", time.monotonic() - _t0)
         pygame.font.init()
         logger.info("[startup] font.init done at %.1fs", time.monotonic() - _t0)
-        logger.debug(f"📸 Pygame display and font modules initialized.")
+        logger.debug("📸 Pygame display and font modules initialized.")
         
         # ✅ FORCE initialization of the display module.
         pygame.display.init()
         logger.debug("📸 pygame.display.init() called explicitly")
         
         # Check environment information.
-        logger.debug(f"📸 Environment check:")
+        logger.debug("📸 Environment check:")
         logger.debug(f"   DISPLAY={os.environ.get('DISPLAY', 'NOT SET')}")
         logger.debug(f"   WAYLAND_DISPLAY={os.environ.get('WAYLAND_DISPLAY', 'NOT SET')}")
         logger.debug(f"   XDG_RUNTIME_DIR={os.environ.get('XDG_RUNTIME_DIR', 'NOT SET')}")
@@ -2062,7 +2061,7 @@ def start_slideshow():
             logger.warning("[startup] splash photo failed: %s", exc)
         
         pygame.mouse.set_visible(False)
-        logger.debug(f"📸 Mouse cursor hidden.")       
+        logger.debug("📸 Mouse cursor hidden.")       
 
 
         # --- Register signal handlers ---
@@ -2070,7 +2069,7 @@ def start_slideshow():
             signal.signal(signal.SIGUSR1, signal_handler_next)      # For "next"
             signal.signal(signal.SIGUSR2, signal_handler_previous) # For "previous".
             signal.signal(signal.SIGTSTP, signal_handler_pause_toggle) # For "pause/resume"
-        logger.debug(f"📸 Signal handlers registered.")
+        logger.debug("📸 Signal handlers registered.")
 
         # Initialize the status file.
         update_status_file({"paused": False})
@@ -2108,7 +2107,7 @@ def start_slideshow():
                 logger.error(f"❌ Error initializing GPIO button {button_pin}: {e}")
         # --- END: Physical button handling ---
 
-        logger.debug(f"📸 Entering main slideshow loop.")
+        logger.debug("📸 Entering main slideshow loop.")
         
         # --- Initialize the previous surface for transitions ---
         previous_photo_surface = None
@@ -2453,7 +2452,7 @@ def start_slideshow():
         pygame.quit()
         if GPIO_AVAILABLE:
             GPIO.cleanup()
-        logger.info(f"🖼️ Pygame exited cleanly.")
+        logger.info("🖼️ Pygame exited cleanly.")
 
 if __name__ == "__main__":
     start_slideshow()

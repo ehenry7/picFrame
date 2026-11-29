@@ -77,7 +77,6 @@ def make_play(pause: Image.Image) -> Image.Image:
     """Paint a play triangle over a clean copy of the pause disc."""
     play = pause.copy()
     size = play.size[0]
-    draw = ImageDraw.Draw(play)
     centre = size / 2
 
     # Cover the pause bars with the surrounding disc colour.

@@ -81,16 +81,15 @@ from utils.network_manager import get_interface_status, set_interface_state
 from utils.wifi_manager import set_wifi_config # Import the new utility
 from utils.display_manager import get_display_output_name, set_display_power
 logging.getLogger(__name__).info("Startup: loading photo preparation and import utilities")
-from utils.prepare_all_photos import prepare_all_photos_with_progress
+from utils.prepare_all_photos import prepare_all_photos, prepare_all_photos_with_progress
 from utils.import_usb_photos import import_usb_photos  # Moved to utils.
 from utils.metadata_utils import get_photo_metadata, format_photo_metadata, format_preview_location
 from utils.photo_import import PHOTO_EXTENSIONS, photo_digest, stream_digest
 from utils.photo_crop import original_photo, oriented_image, validate_crop, load_crops, save_crops, CROP_LOCK
-from utils.image_filters import apply_filter_to_image, add_text_to_polaroid, add_text_to_image, create_polaroid_effect
+from utils.image_filters import apply_filter_to_image, add_text_to_polaroid, add_text_to_image
 from utils.frames import FRAME_STYLES, render_frame
 from utils.weather_cities import CITIES as WEATHER_CITIES
 from utils.path_utils import to_static_url_path
-import secrets
 from platform_utils import (
     IS_LINUX,
     get_cancel_flag_path,
@@ -1022,17 +1021,6 @@ def configure():
     )
 
     # Test the Wi-Fi connection when the page loads.
-    wifi_status = "Inconnu"
-    try:
-        # This is a very basic check; it could be improved by checking wlan0
-        # or pinging an external address. For now, only check that the fields are filled in.
-        if config.get("wifi_ssid"):
-            wifi_status = "Configured (status not verified)"
-        else:
-            wifi_status = "Not configured"
-    except Exception as e:
-        wifi_status = f"Error checking status: {e}"
-
     prepared_media_by_source = get_prepared_photos_by_source()
     source_labels = get_photo_source_labels(
         set(prepared_media_by_source) | set(config.get("display_sources", [])))
@@ -1747,7 +1735,7 @@ def ping():
 def update_status():
     """Return git repo status and backup info for the update UI."""
     try:
-        from platform_utils import is_git_repo, git_get_info, git_has_updates, git_backup_exists
+        from platform_utils import is_git_repo, git_has_updates, git_backup_exists
         if not is_git_repo():
             return jsonify({"is_git_repo": False, "current_version": APP_VERSION})
         has_updates, info = git_has_updates()
@@ -2109,7 +2097,10 @@ def rename_playlist(playlist_id):
             playlist['name'] = new_name.strip()
             found = True
             break
-    
+
+    if not found:
+        return jsonify({"success": False, "message": "Playlist not found."}), 404
+
     save_playlists(playlists)
     return jsonify({"success": True, "message": "Playlist renamed."})
 
@@ -2391,7 +2382,10 @@ def toggle_notifications_api():
         return jsonify({"success": False, "message": "Unauthorized access."}), 403
     
     try:
-        config = load_config()       
+        config = load_config()
+        new_state = not bool(config.get("notifications_enabled", True))
+        config["notifications_enabled"] = new_state
+        save_config(config)
         return jsonify({"success": True, "enabled": new_state})
     except Exception as e:
         return jsonify({"success": False, "message": str(e)}), 500
@@ -2404,7 +2398,9 @@ def slideshow_status():
         with _display_status_file().open("r", encoding="utf-8") as f:
             status = json.load(f)
         config = load_config()
-        return jsonify({"running": True, "notifications_enabled":  True, **status})
+        return jsonify({"running": True,
+                        "notifications_enabled": bool(config.get("notifications_enabled", True)),
+                        **status})
     except (FileNotFoundError, json.JSONDecodeError):
         return jsonify({"running": True, "paused": False, "notifications_enabled": True})
 

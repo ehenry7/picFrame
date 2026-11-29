@@ -31,7 +31,6 @@ class RenderPipelineTests(unittest.TestCase):
         return path
 
     def test_compose_background_landscape(self):
-        from PIL import Image
         with tempfile.TemporaryDirectory() as directory:
             photo = self._make_photo(directory, "photo.jpg", (800, 600))
             config = {"show_clock": False, "show_weather": False,
@@ -42,7 +41,6 @@ class RenderPipelineTests(unittest.TestCase):
             self.assertEqual(surface.get_size(), (1920, 1080))
 
     def test_compose_background_portrait_fits(self):
-        from PIL import Image
         with tempfile.TemporaryDirectory() as directory:
             photo = self._make_photo(directory, "photo.jpg", (600, 900))
             config = {"show_clock": False, "show_weather": False,

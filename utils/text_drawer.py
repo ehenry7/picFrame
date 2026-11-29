@@ -1,4 +1,3 @@
-import pygame
 
 def draw_text_with_outline(screen, text, font, text_color, outline_color, pos, anchor="center"):
     """

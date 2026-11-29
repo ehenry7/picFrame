@@ -69,7 +69,10 @@ class PhotoFilterTests(unittest.TestCase):
     def test_both_dropdowns_offer_presets_and_restore_selection(self):
         source = (Path(__file__).resolve().parents[1] / "templates" /
                   "configure.html.jinja").read_text(encoding="utf-8")
-        self.assertEqual(source.count("{{ extra_filter_options(active_filter) }}"), 2)
+        # Both filter dropdowns render through frame_style_options, which
+        # includes the preset list from extra_filter_options.
+        self.assertEqual(source.count("{{ frame_style_options("), 2)
+        self.assertIn("{{ extra_filter_options(active_filter) }}", source)
         start = source.index("{% macro extra_filter_options")
         end = source.index("{% endmacro %}", start) + len("{% endmacro %}")
         environment = Environment(extensions=["jinja2.ext.i18n"])

@@ -253,17 +253,30 @@ class CountryFlagDrawingTests(unittest.TestCase):
             ("bottom_left", (7, 195)), ("bottom_right", (265, 195)),
         ):
             with self.subTest(position=position):
-                screen = pygame.Surface((400, 300), pygame.SRCALPHA)
-                screen.fill((0, 0, 0, 0))
                 config = {
                     "show_photo_date": False, "show_photo_location": False,
                     "country_flag_position": position, "country_flag_opacity": 0.5,
                     "country_flag_offset_x": 7, "country_flag_offset_y": 9,
                 }
+                # Geometry and alpha on a transparent canvas.
+                screen = pygame.Surface((400, 300), pygame.SRCALPHA)
+                screen.fill((0, 0, 0, 0))
                 self.draw(screen, 400, 300, config, None, {"country": "France"})
                 self.cache.get.assert_called_with("France", "128x96")
                 self.assertEqual(screen.get_bounding_rect(), pygame.Rect(*origin, 128, 96))
-                self.assertEqual(screen.get_at(origin), (200, 80, 40, 127))
+                self.assertEqual(screen.get_at(origin).a, 127)
+                # Opacity against an opaque background: each channel is halved.
+                # Blending onto a transparent surface yields premultiplied
+                # colours that differ between SDL builds, so it cannot be
+                # asserted directly.
+                opaque = pygame.Surface((400, 300), pygame.SRCALPHA)
+                opaque.fill((0, 0, 0, 255))
+                self.draw(opaque, 400, 300, config, None, {"country": "France"})
+                blended = opaque.get_at(origin)
+                # Blending rounds the alpha channel; allow one unit.
+                self.assertAlmostEqual(blended.a, 255, delta=1)
+                for expected, actual in zip((100, 40, 20), blended[:3]):
+                    self.assertAlmostEqual(expected, actual, delta=2)
                 self.assertEqual(self.flag.getpixel((0, 0)), (200, 80, 40, 255))
         self.http.assert_not_called()
 
