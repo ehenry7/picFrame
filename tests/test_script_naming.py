@@ -1,9 +1,8 @@
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 
 from utils.migrate_frame_names import migrate_frame_names
-
 
 ROOT = Path(__file__).resolve().parents[1]
 

@@ -1,9 +1,9 @@
 """Install or repair the current user's console-to-Sway frame launcher."""
 
 import argparse
-from pathlib import Path
 import re
 import shlex
+from pathlib import Path
 
 
 def configure_auto_frame(project, home):

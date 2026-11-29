@@ -1,17 +1,19 @@
-import os
 import glob
-import psutil
+import logging
+import os
 import subprocess
 import sys
 import time
-import logging
-from pathlib import Path
 from logging.handlers import RotatingFileHandler
+from pathlib import Path
 
-from .display_manager import set_display_power
-from .config_manager import load_config, save_config
-from .app_mode import get_app_mode, VALID_APP_MODES
+import psutil
+
 from platform_utils import IS_LINUX, get_status_file
+
+from .app_mode import VALID_APP_MODES, get_app_mode
+from .config_manager import load_config, save_config
+from .display_manager import set_display_power
 
 # ============================================================
 # Configure logging with emojis.
@@ -218,7 +220,7 @@ def _stop_process(spec):
             with open(spec.pid_file, "r") as f:
                 pid = int(f.read().strip())
             _stop_process_by_pid(spec, pid)
-        except (IOError, ValueError, psutil.NoSuchProcess) as e:
+        except (OSError, ValueError, psutil.NoSuchProcess) as e:
             logger.error(f"📟 Warning while stopping {spec.script}: {e}")
         finally:
             # Ensure the PID file is removed.
@@ -425,7 +427,7 @@ def _stop_process_quietly(spec):
             with open(spec.pid_file, "r") as f:
                 pid = int(f.read().strip())
             _stop_process_by_pid(spec, pid)
-        except (IOError, ValueError, psutil.NoSuchProcess) as e:
+        except (OSError, ValueError, psutil.NoSuchProcess) as e:
             logger.error(f"📟 Warning while stopping {spec.script}: {e}")
         finally:
             if os.path.exists(spec.pid_file):

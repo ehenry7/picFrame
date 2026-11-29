@@ -1,11 +1,11 @@
 import ast
-from concurrent.futures import Future, ThreadPoolExecutor
 import os
-from pathlib import Path
 import sys
 import threading
 import time
 import unittest
+from concurrent.futures import Future, ThreadPoolExecutor
+from pathlib import Path
 from unittest.mock import Mock, patch
 
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
@@ -13,8 +13,8 @@ os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 
 import pygame
 from PIL import Image
-from utils import slideshow_controls
 
+from utils import slideshow_controls
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -91,7 +91,7 @@ class SlideshowNavigationTests(unittest.TestCase):
                     self.state["previous_photo_requested"] = False
                     frames = []
 
-                    def flip():
+                    def flip(frames=frames, key=key):
                         frames.append(pygame.image.tostring(self.screen, "RGB"))
                         if len(frames) == 2:
                             self.post_key(key)
@@ -115,12 +115,12 @@ class SlideshowNavigationTests(unittest.TestCase):
                 entered = threading.Event()
                 release = threading.Event()
 
-                def slow_load(*args):
+                def slow_load(*args, entered=entered, release=release):
                     entered.set()
                     release.wait(5)
                     return Image.new("RGB", (320, 240), "blue")
 
-                def flip():
+                def flip(key=key, entered=entered):
                     self.assertTrue(entered.wait(1))
                     self.post_key(key)
 

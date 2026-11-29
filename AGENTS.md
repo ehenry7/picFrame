@@ -136,7 +136,6 @@ picFrame/
 │   ├── render_pipeline.py    # Headless photo + overlay composition (shared by both modes)
 │   ├── slideshow_manager.py  # Display process lifecycle (start/stop/restart via PID files)
 │   ├── text_drawer.py        # Pygame text rendering with outline
-│   ├── translate_po.py       # Auto-translate .po files via Google Translate
 │   ├── wallpaper_manager.py  # Desktop wallpaper backend (Windows ctypes + Linux DE matrix)
 │   └── wifi_manager.py       # Wi-Fi configuration via nmcli + raspi-config
 │
@@ -159,10 +158,6 @@ picFrame/
 │   ├── weather_icons/        # OpenWeatherMap-style weather icons
 │   └── *.png                 # Logos and background images
 │
-├── translations/             # Babel i18n translations
-│   ├── messages.pot          # Translation template
-│   └── {en,fr,he}/LC_MESSAGES/        # Compiled .mo + source .po per language
-│
 │
 ├── config/                   # Runtime configuration (gitignored)
 │   ├── config.json           # Main configuration file
@@ -175,7 +170,6 @@ picFrame/
 ├── start_pictureframe.sh          # Supervisor script (launched by Sway, restarts app on crash)
 ├── README.md                  # Project documentation (English)
 ├── FAQ.md                     # FAQ (English)
-├── procedure_trad.md / .pdf  # Translation procedure guide
 ├── LICENSE                   # License file
 ├── .gitignore                # Ignores config/, static/prepared/, static/photos/, cache/, venv/, logs/ (venv entry is legacy — this fork uses global Python)
 └── .gitattributes            # Forces LF line endings on .sh files
@@ -372,7 +366,6 @@ contract: safe to call on any OS, never raises, reports unavailability with `Fal
 - `metadata_utils.py` — local EXIF/IPTC and cached photo metadata lookup (date, city, country, GPS).
 - `exif.py` — EXIF orientation + date extraction.
 - `text_drawer.py` — Pygame text rendering with outline for readability.
-- `translate_po.py` — auto-translate `.po` files using Google Translate (with placeholder protection).
 
 ---
 
@@ -415,8 +408,6 @@ Dependencies are split into two files for cross-platform development (see "Devel
 | Flask-Babel | Internationalization |
 | piexif | EXIF metadata read/write |
 | qrcode[pil] | QR code generation |
-| deep-translator | Auto-translation of .po files |
-| polib | .po file parsing |
 | tzdata | IANA timezone database — needed by `zoneinfo` on Windows for the timezone dropdown |
 | comtypes (Windows only) | COM interop for `IDesktopWallpaper` per-monitor wallpaper API |
 
@@ -436,10 +427,8 @@ Dependencies are split into two files for cross-platform development (see "Devel
 - **Windows:** Install cross-platform deps with `pip install -r requirements.txt` (global Python, no venv). Start Flask with `python app.py`.
 - **Raspberry Pi:** Install both files: `pip install -r requirements.txt && pip install -r requirements-pi.txt` (add `--break-system-packages` on Debian 12+).
 - Run regression tests with `python -m unittest discover -s tests -p 'test_*.py' -q`.
-- To update translations:
-  - `pybabel extract -F babel.cfg -o translations/messages.pot .`
-  - `pybabel update -i translations/messages.pot -d translations`
-  - `pybabel compile -d translations`
+- Lint with `pip install ruff && python -m ruff check .` (config in `ruff.toml`;
+  bug-class rules plus import sorting and whitespace).
 - Deployment scripts (`setup.sh`, `start_pictureframe.sh`) still reference `venv` — these need updating to use global Python (remove venv creation/activation lines, install deps globally).
 
 ---
@@ -552,7 +541,7 @@ Develop and debug the Flask application on Windows or Linux, then validate Raspb
 Dependencies are split into two files:
 
 **`requirements.txt`** — Cross-platform core (installs on Windows + Linux):
-- Flask, requests, Pillow, pygame, psutil, werkzeug, Flask-Babel, piexif, qrcode, deep-translator, polib
+- Flask, requests, Pillow, pygame, psutil, werkzeug, Flask-Babel, piexif, qrcode
 
 **`requirements-pi.txt`** — Linux/Pi only (do NOT install on Windows):
 - pillow-heif, RPi.GPIO
@@ -607,19 +596,18 @@ pip install -r requirements-pi.txt
 
 ### 6. Cross-Platform Considerations
 - Shell scripts (`.sh`) use LF line endings (enforced by `.gitattributes`).
-- The codebase uses French comments throughout — this is the original author's language.
+- Comments and log messages are English; the fork migrated away from the
+  original author's French.
 
 ---
 
 ## Internationalization (i18n)
 
-- **Framework:** Flask-Babel with Jinja2 `ext.i18n` extension.
-- **Configuration:** `babel.cfg` maps `**.py` and `**/templates/**.html.jinja`.
-- **Supported languages:** English (en), French (fr), and Hebrew (he). Hebrew templates set right-to-left document direction.
-- **Translation files:** `translations/{lang}/LC_MESSAGES/messages.po` (source) + `.mo` (compiled).
-- **Auto-translation:** `utils/translate_po.py` can auto-translate untranslated entries using Google Translate.
-- **Extraction:** `pybabel extract -F babel.cfg -o translations/messages.pot .`
-- **Compilation:** `pybabel compile -d translations`
+- The app is **English only**. User-visible strings are still wrapped in `_()` and
+  Flask-Babel is installed, so a catalog can be reintroduced later, but no
+  `translations/` catalog is shipped and no language switcher is exposed.
+- `tests/test_app_branding.py` fails the build if any `.po`/`.mo`/`.pot` reappears
+  under `translations/`.
 
 ---
 

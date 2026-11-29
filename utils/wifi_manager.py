@@ -1,6 +1,7 @@
-import subprocess
-import re
 import os
+import re
+import subprocess
+
 
 def get_wifi_status():
     """
@@ -8,7 +9,7 @@ def get_wifi_status():
     Return the information in a dictionary.
     """
     status = {"ssid": "Not connected", "ip_address": "N/A", "is_connected": False}
-    
+
     # Avoid calling nmcli if wlan0 does not exist.
     if not os.path.exists("/sys/class/net/wlan0"):
         status["ssid"] = "N/A (No Wi-Fi)"
@@ -18,7 +19,7 @@ def get_wifi_status():
         # Use nmcli to get a reliable status.
         cmd = ['/usr/bin/nmcli', '-t', '-f', 'GENERAL.STATE,GENERAL.CONNECTION,IP4.ADDRESS', 'dev', 'show', 'wlan0']
         output = subprocess.check_output(cmd, text=True, stderr=subprocess.DEVNULL).strip()
-        
+
         lines = output.split('\n')
         state_line = lines[0]
         conn_line = lines[1]
@@ -30,7 +31,7 @@ def get_wifi_status():
             ssid_match = re.search(r'GENERAL.CONNECTION:(.*)', conn_line)
             if ssid_match:
                 status["ssid"] = ssid_match.group(1)
-            
+
             # Extract the IP address.
             ip_match = re.search(r'IP4.ADDRESS\[1\]:(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})', ip_line)
             if ip_match:
@@ -65,18 +66,18 @@ def set_wifi_config(ssid: str, password: str, country_code: str = "FR"):
     # 2. Connect using nmcli.
     try:
         print(f"Attempting to connect to Wi-Fi '{ssid}' via nmcli...")
-        
+
         # Delete the old connection, if present, to force a new configuration.
         subprocess.run(['sudo', '-n', 'nmcli', 'connection', 'delete', ssid], capture_output=True, check=False)
-        
+
         # Create the new connection.
         cmd = ['sudo', '-n', '/usr/bin/nmcli', 'device', 'wifi', 'connect', ssid]
         if password:
             cmd.extend(['password', password])
-        
+
         result = subprocess.run(cmd, check=True, capture_output=True, text=True, timeout=30)
         print(f"Wi-Fi connection succeeded: {result.stdout}")
-        
+
     except (subprocess.CalledProcessError, FileNotFoundError, subprocess.TimeoutExpired) as e:
         stderr = getattr(e, 'stderr', str(e))
         print(f"Error connecting via nmcli: {stderr}")

@@ -16,7 +16,6 @@ from werkzeug.test import Client
 from utils import photo_crop
 from utils.auth import login_required
 
-
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -77,8 +76,8 @@ class PhotoCropTests(unittest.TestCase):
             "validate_crop": photo_crop.validate_crop, "load_crops": photo_crop.load_crops,
             "save_crops": photo_crop.save_crops, "load_config": lambda: self.config,
             "CROP_LOCK": photo_crop.CROP_LOCK,
-            "load_text_states": lambda: {}, "load_polaroid_texts": lambda: {},
-            "load_filter_states": lambda: {}, "is_slideshow_running": lambda: True,
+            "load_text_states": dict, "load_polaroid_texts": dict,
+            "load_filter_states": dict, "is_slideshow_running": lambda: True,
             "is_display_process_running": lambda: True,
             "restart_display_process_for_update": self.restart,
             "restart_slideshow_for_update": self.restart, "_": lambda message: message,

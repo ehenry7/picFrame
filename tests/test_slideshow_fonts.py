@@ -1,5 +1,5 @@
-import unittest
 import os
+import unittest
 from unittest.mock import Mock, patch
 
 from utils import slideshow_fonts

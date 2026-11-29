@@ -33,18 +33,18 @@ DISPLAY_STYLES = ("fill", "fit", "stretch", "span", "center", "tile")
 # definitions, logger setup and an OverlayDataCache instantiation — never
 # pygame.display calls. The heavy pygame display loop lives inside
 # start_slideshow() which we do not call.
-from local_slideshow import (  # noqa: E402  (local_slideshow is a root script)
-    draw_overlay,
-    build_playlist,
-    get_path_to_display,
-    load_filter_states,
-    load_favorites,
-)
-from utils.slideshow_fonts import load_font
-from platform_utils import get_default_font_path
-
 # Set when the slideshow prepares its default playlist sources.
-from local_slideshow import PREPARED_BASE_DIR, VIDEO_EXTENSIONS  # noqa: E402
+from local_slideshow import (
+    PREPARED_BASE_DIR,
+    VIDEO_EXTENSIONS,
+    build_playlist,
+    draw_overlay,
+    get_path_to_display,
+    load_favorites,
+    load_filter_states,
+)
+from platform_utils import get_default_font_path
+from utils.slideshow_fonts import load_font
 
 try:
     import pygame

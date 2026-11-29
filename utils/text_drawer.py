@@ -18,11 +18,11 @@ def draw_text_with_outline(screen, text, font, text_color, outline_color, pos, a
 
     # Get the rectangle for positioning.
     text_rect = text_surface.get_rect(**{anchor: pos})
-    
+
     # Draw the outline by offsetting the surface.
     offsets = [(-2, -2), (-2, 2), (2, -2), (2, 2)]
     for ox, oy in offsets:
         screen.blit(outline_surface, text_rect.move(ox, oy))
-    
+
     # Draw the main text.
     screen.blit(text_surface, text_rect)

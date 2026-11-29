@@ -1,10 +1,20 @@
-import shutil
-from pathlib import Path
-from PIL import Image, ImageEnhance, ImageOps, ImageFilter, ImageDraw, ImageFont, ImageChops
-import random
-import piexif
 import json
+import random
+import shutil
 from datetime import date
+from pathlib import Path
+
+import piexif
+from PIL import (
+    Image,
+    ImageChops,
+    ImageDraw,
+    ImageEnhance,
+    ImageFilter,
+    ImageFont,
+    ImageOps,
+)
+
 from utils.migrate_frame_names import LEGACY_BBOX_PREFIX
 
 POLAROID_FONT_PATH = Path(__file__).parent.parent / "static" / "fonts" / "Caveat-Regular.ttf"
@@ -18,7 +28,7 @@ def _load_user_texts():
     try:
         with open(USER_TEXT_MAP_CACHE_FILE, 'r', encoding='utf-8') as f:
             return json.load(f)
-    except (json.JSONDecodeError, IOError):
+    except (OSError, json.JSONDecodeError):
         return {}
 
 def _save_user_texts(texts_map):
@@ -33,7 +43,7 @@ def _get_content_bbox(image_with_exif):
         exif_dict = piexif.load(image_with_exif.info.get('exif', b''))
         user_comment_bytes = exif_dict.get("Exif", {}).get(piexif.ExifIFD.UserComment, b'')
         user_comment = user_comment_bytes.decode('ascii', errors='ignore')
-        
+
         if user_comment.startswith(("pictureframe_bbox:", LEGACY_BBOX_PREFIX)):
             coords_str = user_comment.split(":")[1]
             x, y, w, h = map(int, coords_str.split(','))
@@ -81,7 +91,7 @@ def add_stamp_and_postmark(card_image):
         draw = ImageDraw.Draw(stamp)
         try:
             font = ImageFont.truetype("arial.ttf", 24)
-        except IOError:
+        except OSError:
             font = ImageFont.load_default()
 
         # Draw wavy lines for the postmark.
@@ -112,12 +122,12 @@ def create_postcard_effect(img_content, caption=None):
     """Create a tilted postcard effect with a border and shadow."""
     # Set effect parameters.
     border_size = 35  # Main white border, enlarged to fit longer text.
-    
+
     # --- ANGLE MODIFICATION ---
     # Limit random tilt to 5-10 degrees for better readability.
     angle = random.uniform(5, 10)
     rotation_angle = random.choice([-1, 1]) * angle
-    
+
     shadow_offset = (15, 15)
     shadow_blur_radius = 25
     shadow_color = (0, 0, 0)
@@ -142,29 +152,29 @@ def create_postcard_effect(img_content, caption=None):
         # Create a transparent layer for the caption band and text.
         overlay = Image.new('RGBA', img_with_text.size, (0, 0, 0, 0))
         draw = ImageDraw.Draw(overlay)
-        
+
         try:
             # Scale the font size relative to image height for consistency.
             font_size = int(img_with_text.height * 0.06)
             font = ImageFont.truetype(str(POLAROID_FONT_PATH), font_size)
-        except IOError:
+        except OSError:
             font = ImageFont.load_default()
-        
+
         # Calculate the banner height based on the text size.
         _, text_top, _, text_bottom = font.getbbox(caption)
         text_height = text_bottom - text_top
         band_padding = int(font_size * 0.3)
         band_height = text_height + (band_padding * 2)
-        
+
         # Position the banner at the bottom of the image.
         band_y0 = img_with_text.height - band_height
         draw.rectangle([(0, band_y0), (img_with_text.width, img_with_text.height)], fill=(0, 0, 0, 128)) # Semi-transparent black (50% opacity).
-        
+
         # Center and draw the text in white inside the band.
         text_x = img_with_text.width / 2
         text_y = band_y0 + (band_height / 2)
         draw.text((text_x, text_y), caption, font=font, fill=(255, 255, 255), anchor="mm")
-        
+
         # Combine the image and overlay, then convert back to RGB.
         img_content = Image.alpha_composite(img_with_text, overlay).convert('RGB')
 
@@ -213,7 +223,7 @@ def create_polaroid_effect(image_content):
     draw.rectangle([0, height - padding_bottom, width, height], fill=frame_color)
     draw.rectangle([0, padding_top, padding_sides, height - padding_bottom], fill=frame_color)
     draw.rectangle([width - padding_sides, padding_top, width, height - padding_bottom], fill=frame_color)
-    
+
     return content_with_frame
 
 def _caption_image(image, text):
@@ -226,7 +236,7 @@ def _caption_image(image, text):
     font_size = max(1, int(height * 0.05))
     try:
         font = ImageFont.truetype(str(POLAROID_FONT_PATH), font_size)
-    except IOError:
+    except OSError:
         font = ImageFont.load_default()
     _, top, _, bottom = font.getbbox(text)
     padding = int(font_size * 0.4)
@@ -248,7 +258,7 @@ def apply_filter_to_image(image_path_str, filter_name, strength=None, caption=""
     image_path = Path(image_path_str)
     from utils.photo_edits import filter_strength, validate_strength
     strength = filter_strength(image_path) if strength is None else validate_strength(strength)
-    
+
     # Determine the backup path. Example: static/prepared/usb/img.jpg -> static/.backups/usb/img.jpg.
     try:
         prepared_index = image_path.parts.index('prepared')
@@ -396,7 +406,7 @@ def apply_filter_to_image(image_path_str, filter_name, strength=None, caption=""
         # 1. Reduce color saturation for a faded look.
         enhancer = ImageEnhance.Color(img)
         img_vintage = enhancer.enhance(0.5) # 0.0: N&B, 1.0: original
-        
+
         # 2. Apply a yellow-orange tint to simulate aged paper.
         sepia_tint = Image.new('RGB', img_vintage.size, (255, 240, 192)) # Light sepia tint.
         img_to_save = Image.blend(img_vintage, sepia_tint, alpha=0.3) # alpha controls intensity.
@@ -412,17 +422,17 @@ def apply_filter_to_image(image_path_str, filter_name, strength=None, caption=""
 
             # 2. Apply vintage color filters to the content.
             #    EDIT THE VALUES BELOW TO ADJUST THE INTENSITY.
-            
+
             # Contrast (1.0 = original, < 1.0 = lower contrast). A subtler example: 0.9.
             content_filtered = ImageEnhance.Contrast(content_img).enhance(0.8)
-            
+
             # Yellow tint (alpha from 0.0 to 1.0, 0.0 = no tint). A subtler example: 0.15.
             yellow_overlay = Image.new('RGB', content_filtered.size, (255, 248, 220))
             content_filtered = Image.blend(content_filtered, yellow_overlay, 0.25)
-            
+
             # Brightness (1.0 = original, > 1.0 = brighter). A subtler example: 1.05.
             content_filtered = ImageEnhance.Brightness(content_filtered).enhance(1.1)
-            
+
             # Blue tint in shadows (alpha from 0.0 to 1.0). A subtler example: 0.05.
             blue_overlay = Image.new('RGB', content_filtered.size, (0, 100, 120))
             content_filtered = Image.blend(content_filtered, blue_overlay, 0.08)
@@ -438,7 +448,7 @@ def apply_filter_to_image(image_path_str, filter_name, strength=None, caption=""
             draw.rectangle([0, height - padding_bottom, width, height], fill=frame_color)
             draw.rectangle([0, padding_top, padding_sides, height - padding_bottom], fill=frame_color)
             draw.rectangle([width - padding_sides, padding_top, width, height - padding_bottom], fill=frame_color)
-            
+
             # 4. Place the modified content back into the full image.
             img_to_save = img.copy()
             img_to_save.paste(content_filtered, content_bbox)
@@ -460,19 +470,19 @@ def add_text_to_image(image_path_str, text):
     and its postcard version if it exists.
     """
     image_path = Path(image_path_str)
-    
+
     # --- 1. Update the text cache file ---
     try:
         # The key is the path relative to 'prepared', e.g. 'usb/photo.jpg'.
         relative_path_key = '/'.join(image_path.parts[-2:])
         user_texts = _load_user_texts()
-        
+
         if text and text.strip():
             user_texts[relative_path_key] = text
         else:
             # If the text is empty, remove it from the cache.
             user_texts.pop(relative_path_key, None)
-            
+
         _save_user_texts(user_texts)
     except Exception as e:
         print(f"Error updating the text cache: {e}")
@@ -515,10 +525,10 @@ def add_text_to_image(image_path_str, text):
             postcard_img_content = content_img.copy()
             scale_factor = 0.85
             postcard_img_content.thumbnail(
-                (int(output_width * scale_factor), int(output_height * scale_factor)), 
+                (int(output_width * scale_factor), int(output_height * scale_factor)),
                 Image.Resampling.LANCZOS
             )
-            
+
             postcard_effect_img = create_postcard_effect(postcard_img_content, caption=text)
 
             final_postcard_img = background_img.copy()
@@ -579,13 +589,13 @@ def add_text_to_polaroid(polaroid_path_str, text):
             # Font size is relative to the margin size.
             font_size = int(padding_bottom * 0.4)
             font = ImageFont.truetype(str(POLAROID_FONT_PATH), font_size)
-            
+
             # Calculate the center of the Polaroid text area.
             text_area_center_x = (content_x + content_right) / 2
             text_area_center_y = content_bottom - (padding_bottom / 2)
             # Draw the text using the 'mm' anchor for precise centering.
             draw.text((text_area_center_x, text_area_center_y), text, font=font, fill=(80, 80, 80), anchor="mm")
-        except IOError:
+        except OSError:
             print(f"Warning: Font not found at {POLAROID_FONT_PATH}. Text will not be added.")
     # 3. Save the modified image while preserving EXIF.
     if exif_bytes:

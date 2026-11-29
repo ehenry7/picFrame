@@ -20,10 +20,10 @@ Design principles:
 - Keep this module dependency-free (stdlib only) so it always imports.
 """
 
-import platform
-import subprocess
 import logging
 import os
+import platform
+import subprocess
 import tempfile
 import uuid
 from pathlib import Path
@@ -151,7 +151,7 @@ def consume_slideshow_commands(process: str = "slideshow") -> list[str]:
 
 # ── Display / HDMI power ────────────────────────────────────────
 
-def set_display_power(on: bool, config: dict = None):
+def set_display_power(on: bool, config: dict | None = None):
     """Turn the display on or off.
 
     On Pi: uses wlr-randr / swaymsg DPMS, or smart plug HTTP commands.
@@ -548,8 +548,7 @@ def is_git_repo(path=None):
     try:
         result = subprocess.run(
             ["git", "rev-parse", "--is-inside-work-tree"],
-            cwd=str(path), capture_output=True, text=True, timeout=5,
-        )
+            cwd=str(path), capture_output=True, text=True, timeout=5, check=False)
         return result.returncode == 0 and result.stdout.strip() == "true"
     except Exception:
         return False
@@ -573,7 +572,7 @@ def git_get_info(path=None):
     ):
         try:
             result = subprocess.run(args, cwd=str(path), capture_output=True,
-                                    text=True, timeout=5)
+                                    text=True, timeout=5, check=False)
             info[key] = result.stdout.strip() if result.returncode == 0 else ""
         except Exception:
             info[key] = ""
@@ -596,20 +595,18 @@ def git_has_updates(path=None):
     try:
         # Fetch without modifying working tree.
         subprocess.run(["git", "fetch", "--quiet"], cwd=str(path),
-                       capture_output=True, timeout=30)
+                       capture_output=True, timeout=30, check=False)
         branch = info.get("branch", "HEAD")
         # Count commits behind.
         result = subprocess.run(
             ["git", "rev-list", "--count", f"HEAD..origin/{branch}"],
-            cwd=str(path), capture_output=True, text=True, timeout=5,
-        )
+            cwd=str(path), capture_output=True, text=True, timeout=5, check=False)
         behind = int(result.stdout.strip()) if result.returncode == 0 and result.stdout.strip().isdigit() else 0
         info["behind_count"] = behind
         if behind > 0:
             log_result = subprocess.run(
                 ["git", "log", "--oneline", f"HEAD..origin/{branch}", "--max-count=10"],
-                cwd=str(path), capture_output=True, text=True, timeout=5,
-            )
+                cwd=str(path), capture_output=True, text=True, timeout=5, check=False)
             info["new_commits"] = [line for line in log_result.stdout.strip().splitlines() if line]
         else:
             info["new_commits"] = []
@@ -939,10 +936,10 @@ sys.exit(1)
 
     try:
         suffix = "_update.py"
-        script_path = tempfile.NamedTemporaryFile(
-            mode='w', suffix=suffix, delete=False, dir=app_dir_str)
-        script_path.write(script_content)
-        script_path.close()
+        with tempfile.NamedTemporaryFile(
+                mode='w', suffix=suffix, delete=False,
+                dir=app_dir_str) as script_path:
+            script_path.write(script_content)
         return script_path.name, script_content
     except Exception as e:
         logger.error("generate_update_script failed: %s", e)

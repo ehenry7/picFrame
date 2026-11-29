@@ -56,8 +56,9 @@ def _init_desktop_wallpaper_com():
     try:
         import ctypes
         import ctypes.wintypes
+
         import comtypes
-        from comtypes import GUID, HRESULT, IUnknown, POINTER
+        from comtypes import GUID, HRESULT, POINTER, IUnknown
 
         CLSID_DesktopWallpaper = GUID("{C2CF3110-460E-4fc1-B9D0-8A1C0C9CC4BD}")
         IID_IDesktopWallpaper = GUID("{B92B56A9-8B55-4E14-9A89-0199BBB6F93B}")
@@ -257,11 +258,10 @@ def max_taskbar_inset(config=None):
     info_list = globals().get("_windows_monitor_info") or []
     max_inset = 0
     for entry in info_list:
-        mon_w, mon_h = entry["monitor"]
-        work_w, work_h = entry["work"]
+        _mon_w, mon_h = entry["monitor"]
+        _work_w, work_h = entry["work"]
         inset = mon_h - work_h
-        if inset > max_inset:
-            max_inset = inset
+        max_inset = max(max_inset, inset)
     return max_inset
 
 
@@ -368,8 +368,7 @@ def _monitor_taskbar_inset(left, top, right, bottom):
                         int(mr.right) == right and int(mr.bottom) == bottom):
                     work = info.rcWork
                     inset = int(mr.bottom) - int(mr.top) - (int(work.bottom) - int(work.top))
-                    if inset > best_inset:
-                        best_inset = inset
+                    best_inset = max(best_inset, inset)
             return 1
 
         monitor_enum_proc = ctypes.WINFUNCTYPE(
@@ -557,9 +556,8 @@ def _linux_set_wallpaper(image_path):
         return _xfce_set_wallpaper(image_path)
 
     # Last-resort X11 fallback.
-    if _run(["which", "feh"]):
-        if _run(["feh", "--bg-fill", str(image_path)]):
-            return True
+    if _run(["which", "feh"]) and _run(["feh", "--bg-fill", str(image_path)]):
+        return True
     logger.warning("No supported desktop environment detected; "
                    "cannot set the wallpaper")
     return False

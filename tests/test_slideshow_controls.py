@@ -1,6 +1,8 @@
 import unittest
 from unittest.mock import patch
+
 import pygame
+
 from utils import slideshow_controls as controls
 
 

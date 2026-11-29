@@ -1,5 +1,6 @@
 import json
 import os
+
 from platform_utils import get_default_font_path
 from utils.weather_cities import DEFAULT_WEATHER_CITY, get_city
 
@@ -63,13 +64,13 @@ def create_default_config():
         "screen_height_percent": 100,
         "favorite_boost_factor": 2,
         "video_hwdec_enabled": False,
-        
+
         # --- New photo metadata settings ---
         "show_photo_date": False,
         "photo_date_format": "%Y",
         "country_flag_size": "192x144",
         "country_flag_opacity": 1,
-        "show_country_flag": True,        
+        "show_country_flag": True,
         "show_photo_location": True,
         "photo_location_format": "city_country",
         "photo_metadata_color": "#ffffff",
@@ -81,7 +82,7 @@ def create_default_config():
         "photo_metadata_position": "bottom_left",
         "photo_metadata_background_enabled": True,
         "photo_metadata_background_color": "#00000080",
-        
+
         "anniversary_boost_enabled": True,
         "anniversary_boost_factor": 2,
 
@@ -125,7 +126,7 @@ def load_config():
         return _config_cache
 
     default_config = create_default_config()
-    
+
     if not os.path.exists(CONFIG_PATH):
         # If the config file does not exist, create it with the default values.
         save_config(default_config)
@@ -136,7 +137,7 @@ def load_config():
     try:
         with open(CONFIG_PATH, 'r', encoding='utf-8') as f:
             user_config = json.load(f)
-        
+
         # Merge user configuration with the defaults.
         # This adds new configuration keys without overwriting existing user settings.
         merged_config = default_config.copy()
@@ -144,7 +145,7 @@ def load_config():
         _config_cache = merged_config
         _last_config_load = time.time()
         return merged_config
-    except (json.JSONDecodeError, IOError) as e:
+    except (OSError, json.JSONDecodeError) as e:
         # If the file is corrupt or unreadable, return the defaults to avoid an application crash.
         print(f"Warning: Unable to load {CONFIG_PATH} ({e}). Using the default configuration.")
         _config_cache = default_config

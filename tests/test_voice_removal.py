@@ -1,13 +1,13 @@
 import ast
 import json
-from pathlib import Path
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from jinja2 import Environment
-from utils import config_manager
 
+from utils import config_manager
 
 ROOT = Path(__file__).resolve().parents[1]
 

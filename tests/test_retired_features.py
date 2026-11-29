@@ -1,12 +1,11 @@
 import json
-from pathlib import Path
 import re
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from utils import config_manager
-
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -16,7 +15,7 @@ class RetiredFeaturesTests(unittest.TestCase):
         paths = [ROOT / name for name in (
             "app.py", "local_slideshow.py", "setup.sh", "start_pictureframe.sh",
             "requirements.txt", "requirements-pi.txt", "README.md",
-            "FAQ.md", "AGENTS.md", "procedure_trad.md",
+            "FAQ.md", "AGENTS.md",
             "scripts/enable_auto_frame_start.sh", "scripts/disable_auto_frame_start.sh",
         )]
         paths += list((ROOT / "templates").glob("*.jinja"))
@@ -28,7 +27,7 @@ class RetiredFeaturesTests(unittest.TestCase):
             r"\bvoice control|samba|\bsmbclient|\bsmbprotocol|cifs-utils|"
             r"immich-sync|immich_update_worker|immich_update_status|"
             r"update_script\.sh|update\.html\.jinja|/api/update_app|update-app-btn",
-            re.I,
+            re.IGNORECASE,
         )
         for path in paths:
             with self.subTest(path=path.relative_to(ROOT)):

@@ -16,11 +16,10 @@ from datetime import datetime
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-
 from platform_utils import (
+    consume_slideshow_commands,
     get_pid_file,
     get_status_file,
-    consume_slideshow_commands,
 )
 from utils.config_manager import load_config
 from utils.metadata_utils import get_photo_metadata
@@ -84,12 +83,11 @@ _exit_requested = False
 
 def update_status_file(new_fields):
     """Update the JSON status file while preserving other fields."""
-    global _current_status
     _current_status.update(new_fields)
     try:
         with open(STATUS_FILE, "w") as f:
             json.dump(_current_status, f)
-    except IOError as e:
+    except OSError as e:
         logger.info(f"Error writing status file: {e}")
 
 
@@ -116,7 +114,6 @@ def signal_handler_pause_toggle(signum, frame):
 
 def handle_commands():
     """Apply queued control commands (all platforms: files + POSIX signals)."""
-    global paused, next_photo_requested, previous_photo_requested
     for command in consume_slideshow_commands("background"):
         if command == "next":
             signal_handler_next(None, None)
@@ -144,10 +141,10 @@ def load_custom_playlist():
         try:
             os.remove(CUSTOM_PLAYLIST_FILE)
             logger.info(f"🖼️ Custom playlist loaded with {len(paths)} photos.")
-        except (IOError, OSError) as e:
+        except OSError as e:
             logger.warning(f"Could not remove custom playlist file: {e}")
         return paths
-    except (json.JSONDecodeError, IOError) as e:
+    except (OSError, json.JSONDecodeError) as e:
         logger.warning(f"Invalid custom playlist file: {e}")
         return None
 
@@ -190,7 +187,7 @@ def wallpaper_output_path(config, cycle=0, monitor_index=0):
 
 def start_background_updater():
     """Compose photos with overlays and apply them as the desktop wallpaper."""
-    global paused, next_photo_requested, previous_photo_requested
+    global next_photo_requested, previous_photo_requested
 
     from utils.render_pipeline import (
         build_media_playlist,
@@ -309,7 +306,10 @@ def start_background_updater():
         # Get per-monitor details so we can render a separate wallpaper
         # image for each monitor at its native resolution and DPI,
         # with the correct taskbar inset for that monitor.
-        from utils.wallpaper_manager import get_monitor_details, set_wallpaper_per_monitor
+        from utils.wallpaper_manager import (
+            get_monitor_details,
+            set_wallpaper_per_monitor,
+        )
         monitor_details = get_monitor_details(config)
 
         rendered_files = []

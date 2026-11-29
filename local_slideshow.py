@@ -1,37 +1,35 @@
 import os
+
 if __name__ == "__main__" and os.name == "nt":
     import truststore
     truststore.inject_into_ssl()
 
 import random
 import time
+
 os.environ["PYGAME_BLEND_ALPHA_SDL2"] = "1"
-import pygame
-import traceback
-import requests
-from PIL import Image, ImageOps
-from utils.frames import FRAME_STYLES
-import signal
-import re
-import socket
-import subprocess, sys
+import json
+import logging
 import math
 import queue
+import re
+import signal
+import socket
+import subprocess
+import sys
 import threading
+import traceback
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
-import json
-import qrcode
-import psutil
-import logging
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
-from utils.text_drawer import draw_text_with_outline
-from utils.metadata_utils import get_photo_metadata, format_photo_metadata
-from utils.config_manager import load_config
-from utils.country_flags import country_flags
-from utils.slideshow_fonts import load_font, clear_font_cache
-from utils.weather_cities import get_city, WEATHER_TIMEZONE
+
+import psutil
+import pygame
+import qrcode
+import requests
+from PIL import Image, ImageOps
+
 from platform_utils import (
     IS_LINUX,
     consume_slideshow_commands,
@@ -39,8 +37,18 @@ from platform_utils import (
     get_pygame_display_flags,
     get_pygame_display_size,
     get_status_file,
+)
+from platform_utils import (
     get_pi_model as get_platform_pi_model,
 )
+from utils.config_manager import load_config
+from utils.country_flags import country_flags
+from utils.frames import FRAME_STYLES
+from utils.metadata_utils import format_photo_metadata, get_photo_metadata
+from utils.slideshow_fonts import clear_font_cache, load_font
+from utils.text_drawer import draw_text_with_outline
+from utils.weather_cities import WEATHER_TIMEZONE, get_city
+
 
 # Minimal helper for extracting translations (PyBabel).
 def _(text, **kwargs):
@@ -91,7 +99,7 @@ class EmojiFormatter(logging.Formatter):
         "ERROR": "❌",
         "CRITICAL": "🔥"
     }
-    
+
     def format(self, record):
         emoji = self.EMOJI_MAP.get(record.levelname, "")
         record.emoji = emoji
@@ -158,12 +166,11 @@ def load_country_codes():
 
 def update_status_file(new_fields):
     """Update the JSON status file while preserving other fields."""
-    global _current_status
     _current_status.update(new_fields)
     try:
         with open(STATUS_FILE, "w") as f:
             json.dump(_current_status, f)
-    except IOError as e:
+    except OSError as e:
         logger.info(f"Error writing status file: {e}")
 
 def signal_handler_next(signum, frame):
@@ -183,7 +190,6 @@ def signal_handler_pause_toggle(signum, frame):
 
 def handle_platform_commands():
     """Apply queued controls on platforms that do not support POSIX signals."""
-    global next_photo_requested, previous_photo_requested
     for command in consume_slideshow_commands():
         if command == "next":
             signal_handler_next(None, None)
@@ -195,7 +201,6 @@ def handle_platform_commands():
 # NEW FUNCTION TO HANDLE EVENTS (QUIT, TOUCH)
 def handle_slideshow_events(screen_width):
     """Handle window, keyboard and touch controls."""
-    global paused, next_photo_requested, previous_photo_requested
     if not IS_LINUX:
         handle_platform_commands()
     for event in pygame.event.get():
@@ -276,7 +281,7 @@ def load_filter_states():
     try:
         with open(FILTER_STATES_PATH, 'r') as f:
             return json.load(f)
-    except (json.JSONDecodeError, IOError):
+    except (OSError, json.JSONDecodeError):
         logger.info(f"Warning: Unable to read filter state file '{FILTER_STATES_PATH}'.")
         return {}
 
@@ -293,7 +298,7 @@ def load_favorites():
             else:
                 logger.info(f"Warning: Favorites file '{FAVORITES_PATH}' does not contain a list. It will be ignored.")
                 return set()
-    except (json.JSONDecodeError, IOError):
+    except (OSError, json.JSONDecodeError):
         logger.info(f"Warning: Unable to read favorites file '{FAVORITES_PATH}'.")
         return set()
 
@@ -489,7 +494,7 @@ def perform_transition(screen, old_image_surface, new_image_path, duration, scre
         elif transition_type.startswith("slide_"):
             # Determine slide direction
             direction = transition_type.split("_")[1]
-            
+
             # Calculate offset for the new image
             offset_x, offset_y = 0, 0
             if direction == "left":
@@ -500,13 +505,13 @@ def perform_transition(screen, old_image_surface, new_image_path, duration, scre
                 offset_y = int(screen_height * (1 - progress)) # New image starts off-screen bottom, slides up
             elif direction == "down":
                 offset_y = int(-screen_height * (1 - progress)) # New image starts off-screen top, slides down
-            
+
             screen.blit(old_image_surface, (0, 0)) # Draw old image first
             screen.blit(new_surface_scaled, (offset_x, offset_y)) # Draw new image sliding in
         else: # Fallback to fade if unknown type
             screen.blit(old_image_surface, (0, 0))
             screen.blit(new_surface_scaled, (0, 0)) # Just blit new image directly
-        
+
         # Draw overlay during transition
         screen.blit(overlay_surface, (0, 0))
         draw_pause_icon(screen, screen_width, screen_height)
@@ -534,7 +539,7 @@ def is_within_active_hours(config):
         else:
             start = config.get("active_start_weekday", config.get("active_start", "07:00"))
             end = config.get("active_end_weekday", config.get("active_end", "22:00"))
-            
+
         start_time = datetime.strptime(start, "%H:%M").time()
         end_time = datetime.strptime(end, "%H:%M").time()
         now_time = now.time()
@@ -598,7 +603,9 @@ def _get_verify_certs():
     if _verify_certs_cache is not None:
         return _verify_certs_cache
     try:
-        import ssl, tempfile, atexit
+        import atexit
+        import ssl
+        import tempfile
         ctx = ssl.create_default_context()
         certs = ctx.get_ca_certs(binary_form=True)
         if not certs:
@@ -611,10 +618,10 @@ def _get_verify_certs():
         for der in certs:
             # DER_cert_to_PEM_cert returns str; encode to bytes.
             pem_parts.append(ssl.DER_cert_to_PEM_cert(der).encode("ascii"))
-        tmp = tempfile.NamedTemporaryFile(
-            mode="wb", suffix=".pem", delete=False, prefix="pf_cacerts_")
-        tmp.write(b"\n".join(pem_parts))
-        tmp.close()
+        with tempfile.NamedTemporaryFile(
+                mode="wb", suffix=".pem", delete=False,
+                prefix="pf_cacerts_") as tmp:
+            tmp.write(b"\n".join(pem_parts))
         atexit.register(os.unlink, tmp.name)
         _verify_certs_cache = tmp.name
         return _verify_certs_cache
@@ -770,9 +777,9 @@ def get_tides(config):
         try:
             with open(TIDES_CACHE_FILE, 'r') as f:
                 cache_content = json.load(f)
-            
+
             last_file_fetch_dt = datetime.fromisoformat(cache_content['timestamp'])
-            
+
             if (now - last_file_fetch_dt).total_seconds() < cache_duration_seconds:
                 # If this is a cooldown entry, do nothing and wait.
                 if cache_content.get('cooldown'):
@@ -805,14 +812,14 @@ def get_tides(config):
 
         headers = {'Authorization': api_key}
         params = {'lat': lat, 'lng': lon, 'start': start_time_utc.isoformat(), 'end': end_time_utc.isoformat()}
-        
+
         response = requests.get('https://api.stormglass.io/v2/tide/extremes/point', params=params, headers=headers, timeout=15)
         response.raise_for_status()
         extremes_data = response.json().get('data', [])
 
         # Keep only future tides.
         now_utc = datetime.utcnow().replace(tzinfo=None)
-        future_extremes = [e for e in extremes_data if datetime.fromisoformat(e['time'].replace('Z', '+00:00')).replace(tzinfo=None) > now_utc]
+        future_extremes = [e for e in extremes_data if datetime.fromisoformat(e['time']).replace(tzinfo=None) > now_utc]
 
         if not future_extremes:
             logger.info("[Tides] No future tides found in the API data for the next 24 hours.")
@@ -820,10 +827,10 @@ def get_tides(config):
 
         # Save the full list of future tides to the cache.
         data_to_cache = {'data': future_extremes, 'timestamp': datetime.now().isoformat()}
-        
+
         with open(TIDES_CACHE_FILE, 'w') as f:
             json.dump(data_to_cache, f, indent=2)
-        
+
         logger.info("[Tides] Tide data updated and cache saved.")
         # --- FIX: Update the in-memory cache before returning ---
         _tides_data = future_extremes
@@ -866,7 +873,7 @@ def load_icon(icon_name, size, is_weather_icon=True):
         icon_dir = PREPARED_BASE_DIR.parent / 'weather_icons'
     else:
         icon_dir = ICONS_DIR
-    
+
     icon_path = icon_dir / f"{icon_name}.png"
 
     if icon_path.exists():
@@ -885,8 +892,8 @@ def load_icon(icon_name, size, is_weather_icon=True):
                 orig_w, orig_h = loaded_surface.get_size()
                 if orig_w > 0 and orig_h > 0:
                     scale = size / max(orig_w, orig_h)
-                    target_w = max(1, int(round(orig_w * scale)))
-                    target_h = max(1, int(round(orig_h * scale)))
+                    target_w = max(1, round(orig_w * scale))
+                    target_h = max(1, round(orig_h * scale))
                 else:
                     target_w, target_h = size, size
                 icon_surface = pygame.transform.smoothscale(
@@ -903,7 +910,7 @@ def load_icon(icon_name, size, is_weather_icon=True):
         if warning_key not in _icon_cache:
             logger.info(f"[Display] WARNING: Icon file not found: {icon_path}")
             _icon_cache[warning_key] = True
-    
+
     # --- Return None on failure ---
     # This allows the display logic to skip the icon.
     return None
@@ -920,7 +927,7 @@ def get_path_to_display(photo_path_obj, source, filter_states):
     """
     relative_path_str = f"{source}/{photo_path_obj.name}"
     active_filter = filter_states.get(relative_path_str, 'none')
-    
+
     # Display the base image by default.
     path_to_display = str(photo_path_obj)
 
@@ -931,7 +938,7 @@ def get_path_to_display(photo_path_obj, source, filter_states):
         variant_path = photo_path_obj.with_name(f"{photo_path_obj.stem}_{active_filter}.jpg")
         if variant_path.exists():
             path_to_display = str(variant_path)
-            
+
     return path_to_display
 
 def build_playlist(media_list, config, favorites):
@@ -963,10 +970,10 @@ def build_playlist(media_list, config, favorites):
                     "fileModifiedAt", "fileCreatedAt"
                 ]
                 date_taken_str = next((photo_metadata.get(field) for field in date_priority if photo_metadata.get(field)), None)
-                
+
                 if date_taken_str:
                     try:
-                        photo_date = datetime.fromisoformat(date_taken_str.replace('Z', '+00:00'))
+                        photo_date = datetime.fromisoformat(date_taken_str)
                         if photo_date.month == datetime.now().month and photo_date.day == datetime.now().day:
                             logger.debug(f"📸 Anniversary boost for {Path(media_path).name} (taken on {photo_date.strftime('%d/%m')})")
                             for _ in range(anniversary_boost_factor): playlist.append(media_path)
@@ -976,7 +983,7 @@ def build_playlist(media_list, config, favorites):
     return list(dict.fromkeys(playlist))
 
 try:
-    import RPi.GPIO as GPIO
+    from RPi import GPIO
     GPIO.setmode(GPIO.BCM) # Use BCM pin numbering.
     GPIO_AVAILABLE = True
 except ImportError:
@@ -1130,8 +1137,7 @@ def draw_overlay(screen, screen_width, screen_height, config, main_font, photo_m
             total_width += el['surface'].get_width()
             if el.get('padding'):
                 total_width += el['padding']
-            if el['surface'].get_height() > max_height:
-                max_height = el['surface'].get_height()
+            max_height = max(max_height, el['surface'].get_height())
 
         offset_x = int(config.get("clock_offset_x", 0))
         offset_y = int(config.get("clock_offset_y", 0))
@@ -1143,7 +1149,7 @@ def draw_overlay(screen, screen_width, screen_height, config, main_font, photo_m
             block_x = screen_width - total_width + offset_x
         else: # center
             block_x = (screen_width - total_width) // 2 + offset_x
-        
+
         # Place the block at the top of the display with 15px padding.
         block_y = 15 + offset_y
 
@@ -1151,10 +1157,10 @@ def draw_overlay(screen, screen_width, screen_height, config, main_font, photo_m
         if config.get("clock_background_enabled", False):
             bg_color_hex = config.get("clock_background_color", "#00000080")
             bg_color_rgba = parse_color(bg_color_hex)
-            
+
             if len(bg_color_rgba) == 3:
                 bg_color_rgba = bg_color_rgba + (128,) # Add semi-transparency by default.
-            
+
             bg_surface = pygame.Surface((screen_width, max_height + 20), pygame.SRCALPHA)
             bg_surface.fill(bg_color_rgba)
             screen.blit(bg_surface, (0, block_y - 10))
@@ -1163,7 +1169,7 @@ def draw_overlay(screen, screen_width, screen_height, config, main_font, photo_m
         current_x = block_x
         for el in elements:
             el_y = block_y + (max_height - el['surface'].get_height()) // 2
-            
+
             if el.get('padding'):
                 current_x += el['padding']
 
@@ -1173,7 +1179,7 @@ def draw_overlay(screen, screen_width, screen_height, config, main_font, photo_m
                     draw_text_with_outline(screen, el['text'], main_font, text_color, outline_color, (current_x, el_y), anchor="topleft")
                 elif el['type'] == 'icon':
                     screen.blit(el['surface'], (current_x, el_y))
-            
+
             current_x += el['surface'].get_width()
 
     # Draw the current weather (icon + temperature) in the bottom-right corner.
@@ -1298,8 +1304,8 @@ def draw_overlay(screen, screen_width, screen_height, config, main_font, photo_m
     has_any_date = False
     if photo_metadata is not None:
         has_any_date = any(photo_metadata.get(field) for field in [
-            "SubSecDateTimeOriginal", "DateTimeOriginal", "SubSecCreateDate", 
-            "CreateDate", "SubSecModifyDate", "MediaCreateDate", "DateTimeCreated", 
+            "SubSecDateTimeOriginal", "DateTimeOriginal", "SubSecCreateDate",
+            "CreateDate", "SubSecModifyDate", "MediaCreateDate", "DateTimeCreated",
             "subSecDateTimeOriginal", "dateTimeOriginal", "subSecCreateDate", "createDate",
             "subSecModifyDate", "modifyDate", "mediaCreateDate", "dateTimeCreated",
             "fileModifiedAt", "fileCreatedAt"
@@ -1315,7 +1321,7 @@ def draw_overlay(screen, screen_width, screen_height, config, main_font, photo_m
         # Custom metadata colors.
         metadata_text_color = parse_color(config.get("photo_metadata_color", "#ffffff"))
         metadata_outline_color = parse_color(config.get("photo_metadata_outline_color", "#000000"))
-        
+
         metadata_text = format_photo_metadata(photo_metadata, config, _)
         if metadata_text:
             metadata_surface = metadata_font.render(metadata_text, True, metadata_text_color)
@@ -1374,12 +1380,12 @@ def draw_overlay(screen, screen_width, screen_height, config, main_font, photo_m
 
             # Draw the text with an outline.
             draw_text_with_outline(
-                screen, 
-                metadata_text, 
-                metadata_font, 
-                metadata_text_color, 
-                metadata_outline_color, 
-                metadata_rect.topleft, 
+                screen,
+                metadata_text,
+                metadata_font,
+                metadata_text_color,
+                metadata_outline_color,
+                metadata_rect.topleft,
                 anchor="topleft"
             )
     # --- End of Sigalou change 2026-01-25 ---
@@ -1414,7 +1420,7 @@ def draw_overlay(screen, screen_width, screen_height, config, main_font, photo_m
 def display_title_slide(screen, screen_width, screen_height, title, duration, config, photos_for_slide=None):
     """Display a title screen with the playlist name and a photo collage."""
     logger.info(f"📸 Displaying title screen: '{title}'")
- 
+
     # --- NEW: Load the thumbtack images as PIL images ---
     thumbtack_pil_images = []
     try:
@@ -1442,18 +1448,18 @@ def display_title_slide(screen, screen_width, screen_height, title, duration, co
             cork_bg_img = pygame.image.load(str(cork_bg_path)).convert()
             # --- NEW: Background resizing and centering logic ---
             screen_height_percent = int(config.get("screen_height_percent", "100"))
-            
+
             # Calculate the usable background height.
             new_bg_height = int(screen_height * (screen_height_percent / 100.0))
 
             # Resize the background image to fill the usable area without distortion.
             original_bg_width, original_bg_height = cork_bg_img.get_size()
             bg_aspect_ratio = original_bg_width / original_bg_height
-            
+
             # Scale the image so its width matches the display width.
             scaled_w = screen_width
             scaled_h = int(scaled_w / bg_aspect_ratio)
-            
+
             # If the image is shorter than the usable area, scale it by height.
             if scaled_h < new_bg_height:
                 scaled_h = new_bg_height
@@ -1471,7 +1477,7 @@ def display_title_slide(screen, screen_width, screen_height, title, duration, co
 
             # Position of the usable area on the final display.
             bg_y = (screen_height - new_bg_height) // 2
-            
+
             temp_surface.fill((0, 0, 0)) # Fill the screen background with black (for the borders).
             temp_surface.blit(scaled_cork_bg, (0, bg_y), crop_area) # Draw the cropped and centered section.
         else:
@@ -1497,30 +1503,30 @@ def display_title_slide(screen, screen_width, screen_height, title, duration, co
                     img.thumbnail((400, 400), Image.Resampling.LANCZOS)
                     # Add a white border for the Polaroid effect.
                     img_with_border = ImageOps.expand(img, border=20, fill='white')
-                    
+
                     image_to_rotate = img_with_border.convert("RGBA")
 
                     # --- NEW: Add the thumbtack to a larger canvas BEFORE rotation ---
                     if thumbtack_pil_images:
                         tack_img = random.choice(thumbtack_pil_images)
-                        
+
                         # Create a larger canvas to include the protruding thumbtack.
                         new_height = image_to_rotate.height + tack_img.height // 2
                         composite_canvas = Image.new('RGBA', (image_to_rotate.width, new_height), (0, 0, 0, 0))
-                        
+
                         # Paste the photo onto the canvas, leaving space at the top
                         composite_canvas.paste(image_to_rotate, (0, tack_img.height // 2))
-                        
+
                         # Paste the pin at the top center
                         tack_x = (composite_canvas.width - tack_img.width) // 2
                         composite_canvas.paste(tack_img, (tack_x, 0), tack_img)
-                        
+
                         image_to_rotate = composite_canvas
-                        
+
                     # Random tilt.
                     angle = random.uniform(-15, 15)
                     rotated_img = image_to_rotate.rotate(angle, expand=True, resample=Image.Resampling.BICUBIC, fillcolor=(0, 0, 0, 0))
-                    
+
                     py_surface = pygame.image.fromstring(rotated_img.tobytes(), rotated_img.size, rotated_img.mode).convert_alpha()
                     photo_surfaces.append(py_surface)
                 except Exception as e:
@@ -1582,7 +1588,6 @@ def display_photo_with_pan_zoom(screen, pil_image, screen_width, screen_height, 
     """
     Display a prepared image with a pan/zoom effect and handle controls (pause, next, previous).
     """
-    global paused, next_photo_requested, previous_photo_requested
     # Sigalou change 2026-01-25: retrieve the photo metadata.
     photo_metadata = get_photo_metadata(photo_path) if photo_path else None
     # End of Sigalou change 2026-01-25.
@@ -1610,7 +1615,7 @@ def display_photo_with_pan_zoom(screen, pil_image, screen_width, screen_height, 
         pan_zoom_enabled = config.get("pan_zoom_enabled", False)
         display_duration = config.get("display_duration", 10)
         logger.info(f"⏳ Pausing for {display_duration} seconds.") # Debug print
-        
+
         if not pan_zoom_enabled: # If pan/zoom is disabled, just show static image
             # Static display: blit once, then wait for the duration.
             screen.blit(pygame_image_base, (0, 0))
@@ -1705,7 +1710,7 @@ def display_photo_with_pan_zoom(screen, pil_image, screen_width, screen_height, 
 
                 pygame.display.flip()
                 clock.tick(60) # Limit frame rate to 60 FPS for smoother animation
-                
+
     except Exception as e:
         logger.info(f"Error displaying photo with pan/zoom: {e}")
         traceback.print_exc()
@@ -1714,7 +1719,7 @@ def fade_to_black(screen, previous_surface, duration, clock):
     """Fade the given surface to black."""
     num_frames = int(duration * 60)
     if num_frames == 0: num_frames = 1
-    
+
     black_surface = pygame.Surface(screen.get_size()).convert()
     black_surface.fill((0, 0, 0))
 
@@ -1722,7 +1727,7 @@ def fade_to_black(screen, previous_surface, duration, clock):
         progress = i / num_frames
         alpha = int(255 * progress)
         black_surface.set_alpha(alpha)
-        
+
         screen.blit(previous_surface, (0, 0))
         screen.blit(black_surface, (0, 0))
         pygame.display.flip()
@@ -1741,7 +1746,6 @@ def draw_loading_banner(screen, text, width, height, font):
 
 def display_video(screen, video_path, screen_width, screen_height, config, main_font, previous_surface, clock):
     """Display a video full-screen using the external mpv player."""
-    global _current_background_music
     audio_enabled = config.get("video_audio_enabled", False)
     audio_output = config.get("video_audio_output", "auto")
     audio_volume = int(config.get("video_audio_volume", 100))
@@ -1769,12 +1773,12 @@ def display_video(screen, video_path, screen_width, screen_height, config, main_
         # 1. Fade to black before starting the video (only if Pygame is not already closed).
         if previous_surface and pi_model not in [1, 2, 3, 4, 5]:
             fade_to_black(screen, previous_surface, transition_duration / 2, clock)
-        
+
         logger.info(f"📸 Starting video with mpv: {video_path}")
         # Show the cursor in case the user wants to interact with mpv (progress bar, etc.).
         if pi_model not in [1, 2, 3, 4, 5]:
             pygame.mouse.set_visible(True)
-        
+
         # --- New approach: return to mpv with a robust configuration ---
         command = [
             'mpv',
@@ -1782,7 +1786,7 @@ def display_video(screen, video_path, screen_width, screen_height, config, main_
             '--no-terminal',
             '--fs', '--no-osc', '--no-osd-bar', '--loop=no'
         ]
-        
+
         # Do not use --ontop on Pi 3 (Wayland bug).
         # For other models (Pi 1/2 with Pygame underneath, or Pi 4/5), force --ontop.
         if pi_model != 3:
@@ -1831,7 +1835,7 @@ def display_video(screen, video_path, screen_width, screen_height, config, main_
         else:
              command.append('--no-audio')
 
-        
+
         # On Raspberry Pi models 1/2/3/4/5, try high-performance DMABUF mode first.
         # If this fails, fall back to GPU compatibility mode (with shader caching).
         commands_to_try = [command]
@@ -1864,12 +1868,12 @@ def display_video(screen, video_path, screen_width, screen_height, config, main_
                 cmd_fallback.extend([f'--volume={audio_volume}', '--no-mute'])
             else:
                 cmd_fallback.append('--no-audio')
-            
+
             commands_to_try = [command, cmd_fallback]
-        
+
         success = False
         last_error = None
-        
+
         # Use a fixed 90-second watchdog timeout so a frozen mpv process cannot block the slideshow.
         # Avoid a dynamic ffprobe call to keep startup responsive.
         timeout_limit = 90.0
@@ -1878,14 +1882,14 @@ def display_video(screen, video_path, screen_width, screen_height, config, main_
             logger.info(f"📸 Executing mpv command (try {idx+1}/{len(commands_to_try)}): {' '.join(cmd_to_run)}")
             # Briefly wait for the system to settle.
             time.sleep(0.1)
-            
+
             try:
                 subprocess.run(
-                    cmd_to_run, 
-                    check=True, 
-                    env=os.environ.copy(), 
-                    stdout=subprocess.PIPE, 
-                    stderr=subprocess.STDOUT, 
+                    cmd_to_run,
+                    check=True,
+                    env=os.environ.copy(),
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT,
                     text=True,
                     timeout=timeout_limit
                 )
@@ -1897,10 +1901,10 @@ def display_video(screen, video_path, screen_width, screen_height, config, main_
             except subprocess.CalledProcessError as e:
                 last_error = e
                 logger.info(f"⚠️ Display mode attempt {idx+1} failed. Trying the next mode...")
-                
+
         if not success:
             logger.info(f"Error running mpv for video {video_path}. mpv returned an error code.")
-            
+
             # Extract the actual diagnostic log.
             log_content = ""
             if MPV_LOG_FILE.exists():
@@ -1908,9 +1912,9 @@ def display_video(screen, video_path, screen_width, screen_height, config, main_
                     with MPV_LOG_FILE.open("r", encoding="utf-8") as f:
                         # Keep only the last 50 lines to avoid flooding the PictureFrame log.
                         log_content = "".join(f.readlines()[-50:])
-                except Exception: 
+                except Exception:
                     pass
-            
+
             combined_output = last_error.stdout if (last_error and last_error.stdout and last_error.stdout.strip()) else (log_content if log_content.strip() else "No error message captured.")
             logger.info(f"mpv error details:\n{combined_output}")
     except Exception as e:
@@ -1925,7 +1929,7 @@ def display_video(screen, video_path, screen_width, screen_height, config, main_
                 pygame.mixer.init()
             except pygame.error as e:
                 logger.info(f"WARNING: Unable to reset pygame.mixer: {e}")
-        
+
         # Restart the playlist background music if needed.
         if _current_background_music and pi_model not in [1, 2, 3, 4, 5]:
             play_background_music(_current_background_music)
@@ -1942,13 +1946,13 @@ def start_slideshow():
         config = load_config()
         logger.info("[startup] config loaded in %.0f ms", (time.monotonic() - _t0) * 1000)
         logger.debug(f"📸 Config loaded. show_clock: {config.get('show_clock')}, show_weather: {config.get('show_weather')}")
-        
-      
-        
+
+
+
         time.sleep(0.5)
         logger.debug("📸 Waiting 0.5s for stabilization ")
         logger.info("[startup] stabilization wait done at %.1fs", time.monotonic() - _t0)
-        
+
         # ✅ NEW: Initialize only the display and font modules to save CPU (avoid initializing the mixer).
         try:
             pygame.display.init()
@@ -1962,25 +1966,25 @@ def start_slideshow():
         pygame.font.init()
         logger.info("[startup] font.init done at %.1fs", time.monotonic() - _t0)
         logger.debug("📸 Pygame display and font modules initialized.")
-        
+
         # ✅ FORCE initialization of the display module.
         pygame.display.init()
         logger.debug("📸 pygame.display.init() called explicitly")
-        
+
         # Check environment information.
         logger.debug("📸 Environment check:")
         logger.debug(f"   DISPLAY={os.environ.get('DISPLAY', 'NOT SET')}")
         logger.debug(f"   WAYLAND_DISPLAY={os.environ.get('WAYLAND_DISPLAY', 'NOT SET')}")
         logger.debug(f"   XDG_RUNTIME_DIR={os.environ.get('XDG_RUNTIME_DIR', 'NOT SET')}")
         logger.debug(f"   SDL_VIDEODRIVER={os.environ.get('SDL_VIDEODRIVER', 'NOT SET')}")
-        
+
         # ✅ NEW: Check that pygame.display.get_driver() works.
         try:
             driver = pygame.display.get_driver()
             logger.debug(f"📸 Video driver detected: {driver}")
         except Exception as e:
             logger.error(f"❌ Unable to detect the video driver: {e}")
-        
+
         info = pygame.display.Info()
         if IS_LINUX:
             SCREEN_WIDTH, SCREEN_HEIGHT = info.current_w, info.current_h
@@ -1999,12 +2003,12 @@ def start_slideshow():
         else:
             SCREEN_WIDTH, SCREEN_HEIGHT = get_pygame_display_size()
         logger.debug(f"📸 Screen resolution detected: {SCREEN_WIDTH}x{SCREEN_HEIGHT}")
-        
+
         # Force 1920x1080 if the resolution is invalid.
         if SCREEN_WIDTH == 0 or SCREEN_HEIGHT == 0:
             logger.warning("❌ Invalid resolution detected (0x0); using the default 1920x1080")
             SCREEN_WIDTH, SCREEN_HEIGHT = 1920, 1080
-        
+
         # Create the display.
         logger.debug(f"📸 Attempting to create display {SCREEN_WIDTH}x{SCREEN_HEIGHT}...")
         screen = pygame.display.set_mode(
@@ -2059,9 +2063,9 @@ def start_slideshow():
                                 time.monotonic() - _t0)
         except Exception as exc:
             logger.warning("[startup] splash photo failed: %s", exc)
-        
+
         pygame.mouse.set_visible(False)
-        logger.debug("📸 Mouse cursor hidden.")       
+        logger.debug("📸 Mouse cursor hidden.")
 
 
         # --- Register signal handlers ---
@@ -2098,7 +2102,7 @@ def start_slideshow():
                 # Configure the pin as input with an internal pull-up resistor.
                 # The button must connect the pin to GND.
                 GPIO.setup(button_pin, GPIO.IN, pull_up_down=GPIO.PUD_UP)
-                
+
                 # Detect falling-edge events (button press).
                 # bouncetime prevents multiple detections for one press.
                 GPIO.add_event_detect(button_pin, GPIO.FALLING, callback=button_callback, bouncetime=500)
@@ -2108,7 +2112,7 @@ def start_slideshow():
         # --- END: Physical button handling ---
 
         logger.debug("📸 Entering main slideshow loop.")
-        
+
         # --- Initialize the previous surface for transitions ---
         previous_photo_surface = None
 
@@ -2120,17 +2124,17 @@ def start_slideshow():
             try:
                 with open(CUSTOM_PLAYLIST_FILE, 'r') as f:
                     playlist_data = json.load(f)
-                
+
                 if isinstance(playlist_data, dict) and 'name' in playlist_data and 'photos' in playlist_data:
                     playlist_name = playlist_data['name']
                     custom_playlist_paths = playlist_data['photos']
                 else:
                     # Fallback for the old structure (a simple list of paths).
                     custom_playlist_paths = playlist_data
-                
+
                 # Convert relative paths to absolute paths.
                 custom_playlist = [str(Path(BASE_DIR) / 'static' / 'prepared' / p) for p in custom_playlist_paths]
-                
+
                 # Music handling.
                 _current_background_music = playlist_data.get('music_file')
                 if _current_background_music:
@@ -2168,7 +2172,7 @@ def start_slideshow():
                 favorites = load_favorites()
                 display_sources = config.get("display_sources", ["usb", "smartphone", "guests"])
                 slideshow_video_enabled = config.get("slideshow_video_enabled", True)
-                
+
                 all_media = []
                 for source in display_sources:
                     source_dir = PREPARED_BASE_DIR / source
@@ -2178,10 +2182,10 @@ def start_slideshow():
                             # Filter out videos if the option is disabled.
                             if photo_path_obj.suffix.lower() in VIDEO_EXTENSIONS and not slideshow_video_enabled:
                                 continue
-                                
+
                             path_to_display = get_path_to_display(photo_path_obj, source, filter_states)
                             all_media.append(path_to_display)
-                
+
                 playlist = build_playlist(all_media, config, favorites)
                 random.shuffle(playlist)
                 # Push photos shown just before the cycle change to the end,
@@ -2199,22 +2203,22 @@ def start_slideshow():
                     playlist.insert(0, str(splash_photo))
                     splash_photo = None
                 logger.info(f'New playlist cycle: {len(playlist)} photos shuffled')
-            
+
             # --- Load the font on every iteration ---
             # This is more robust, especially after a display reset.
             font_path_config = config.get("clock_font_path", get_default_font_path())
             clock_font_size_config = int(config.get("clock_font_size", 72))
             main_font_loaded = load_font(font_path_config, clock_font_size_config)
             # --- Font loading complete ---
-            
+
             if not playlist:
                 logger.info("No photos found in enabled sources. Checking again in 60 seconds.")
-                
+
                 screen.fill((0, 0, 0))
-                
+
                 text_color = parse_color(config.get("clock_color", "#FFFFFF"))
                 outline_color = parse_color(config.get("clock_outline_color", "#000000"))
-                
+
                 try:
                     font_path = config.get("clock_font_path", get_default_font_path())
                     font_size = int(config.get("clock_font_size", 72) * 0.6) # Increased from 0.5.
@@ -2255,10 +2259,10 @@ def start_slideshow():
                     (message_font, _("Screen resolution", w=SCREEN_WIDTH, h=SCREEN_HEIGHT)),
                     (message_font, _("Retrying in 60 seconds..."))
                 ]
-                
+
                 line_spacing = 20
                 text_block_height = sum(font.get_height() for font, _ in messages) + (len(messages) - 1) * line_spacing
-                
+
                 # Calculate the total height for perfect centering.
                 total_height = text_block_height
                 if logo_surface: total_height += logo_height + logo_spacing
@@ -2286,7 +2290,7 @@ def start_slideshow():
                     current_y += qr_title_surface.get_height() + 10
                     qr_rect = qr_surface.get_rect(centerx=SCREEN_WIDTH // 2, top=current_y)
                     screen.blit(qr_surface, qr_rect)
-                
+
                 pygame.display.flip()
 
                 retry_deadline = time.monotonic() + 60
@@ -2298,7 +2302,7 @@ def start_slideshow():
             playlist_index = 0
             while 0 <= playlist_index < len(playlist):
                 photo_path = playlist[playlist_index]
-                
+
                 # Reset photo-change requests.
                 global next_photo_requested, previous_photo_requested
                 next_photo_requested = False
@@ -2308,7 +2312,7 @@ def start_slideshow():
                 _cycle_state['last'] = photo_path
                 _cycle_state.setdefault('recent', []).append(photo_path)
                 _cycle_state['recent'] = _cycle_state['recent'][-8:]
-                
+
                 # --- Fan control ---
                 if GPIO_AVAILABLE:
                     try:
@@ -2346,7 +2350,7 @@ def start_slideshow():
 
                 if is_video:
                     display_video(screen, photo_path, SCREEN_WIDTH, SCREEN_HEIGHT, config, main_font_loaded, previous_photo_surface, pygame.time.Clock())
-                    
+
                     # If Pygame was closed for video playback (on all Raspberry Pi models), reinitialize the display.
                     # Wait 0.8 seconds for Wayland to destroy the mpv surface before restarting Pygame.
                     if pi_model in [1, 2, 3, 4, 5]:
@@ -2367,7 +2371,7 @@ def start_slideshow():
                             get_pygame_display_flags()
                         )
                         pygame.mouse.set_visible(False)
-                        
+
                     # Show the resume banner after video playback (with a supported Unicode refresh symbol).
                     if main_font_loaded:
                         draw_loading_banner(screen, "↻ Resuming slideshow...", SCREEN_WIDTH, SCREEN_HEIGHT, main_font_loaded)

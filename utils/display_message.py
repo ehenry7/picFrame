@@ -1,8 +1,11 @@
-import pygame
-import sys
-import os
 import glob
+import os
+import sys
+
+import pygame
+
 from platform_utils import IS_LINUX, get_pygame_display_flags, get_pygame_display_size
+
 
 def draw_text(surface, text, font, color, center_pos):
     """Draw text centered at a given position."""

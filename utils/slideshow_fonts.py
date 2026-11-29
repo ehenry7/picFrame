@@ -4,7 +4,6 @@ import logging
 
 import pygame
 
-
 logger = logging.getLogger(__name__)
 _fonts = {}
 _unavailable_paths = set()

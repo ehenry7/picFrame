@@ -1,12 +1,11 @@
-from pathlib import Path
 import unittest
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
 from flask import Flask
 from jinja2 import Environment
 from werkzeug.test import Client
 from werkzeug.wrappers import Response
-
 
 ROOT = Path(__file__).resolve().parents[1]
 

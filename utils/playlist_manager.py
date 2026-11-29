@@ -11,7 +11,7 @@ def load_playlists():
     try:
         with open(PLAYLISTS_PATH, 'r', encoding='utf-8') as f:
             return json.load(f)
-    except (json.JSONDecodeError, IOError):
+    except (OSError, json.JSONDecodeError):
         return []
 
 def save_playlists(playlists_data):

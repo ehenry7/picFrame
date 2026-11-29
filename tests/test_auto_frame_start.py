@@ -1,8 +1,7 @@
-from pathlib import Path
 import shutil
 import subprocess
 import unittest
-
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 BASH = shutil.which("bash")
@@ -20,8 +19,7 @@ id() { echo frameuser; }
 getent() { echo 'frameuser:x:1000:1000::/home/frameuser:/bin/bash'; }
 unset SUDO_USER
 """ + setup + "\n" + source],
-            capture_output=True, text=True, timeout=10,
-        )
+            capture_output=True, text=True, timeout=10, check=False)
 
     def test_enable_and_disable_reboot_after_selecting_correct_boot_modes(self):
         for filename, mode in (("enable_auto_frame_start.sh", "B2"),
@@ -82,5 +80,5 @@ sudo() { echo "Unexpected sudo" >&2; return 99; }
             data = (ROOT / "scripts" / filename).read_bytes()
             self.assertNotIn(b"\r\n", data)
             result = subprocess.run([BASH, "-n"], input=data,
-                                    capture_output=True, timeout=10)
+                                    capture_output=True, timeout=10, check=False)
             self.assertEqual(result.returncode, 0, result.stderr)

@@ -1,6 +1,6 @@
+import gettext
 import tempfile
 import unittest
-import gettext
 from pathlib import Path
 
 import piexif
@@ -8,7 +8,6 @@ from jinja2 import Environment
 from PIL import Image, ImageChops
 
 from utils.image_filters import apply_filter_to_image
-
 
 FILTERS = ("auto_enhance", "vivid", "warm", "cool", "dramatic_bw",
            "soft_glow", "sharpen", "duotone", "posterize", "matte", "film_grain",

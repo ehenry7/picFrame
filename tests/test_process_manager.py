@@ -6,10 +6,10 @@ from unittest.mock import patch
 
 from utils import slideshow_manager
 from utils.slideshow_manager import (
-    SLIDESHOW,
     BACKGROUND,
-    is_slideshow_running,
+    SLIDESHOW,
     is_background_updater_running,
+    is_slideshow_running,
     switch_app_mode,
 )
 

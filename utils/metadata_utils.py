@@ -1,11 +1,12 @@
 import json
-from pathlib import Path
-import re
 import logging
-from datetime import datetime
+import re
+from datetime import UTC, datetime
 from functools import lru_cache
+from pathlib import Path
 
 from PIL import Image, IptcImagePlugin
+
 from utils.migrate_frame_names import LEGACY_METADATA_CACHE, is_legacy_photo_source
 
 # Define paths.
@@ -59,7 +60,7 @@ def format_photo_metadata(metadata, config, translate):
     elements = []
     if date_value:
         try:
-            date = datetime.fromisoformat(date_value.replace("Z", "+00:00"))
+            date = datetime.fromisoformat(date_value)
         except (ValueError, TypeError, AttributeError) as error:
             logger.warning("[Metadata] Invalid capture date %r: %s", date_value, error)
         else:
@@ -107,7 +108,7 @@ def load_photo_metadata_cache():
         return {}
 
 def get_photo_metadata(photo_path):
-    from utils.photo_edits import location_override, date_override
+    from utils.photo_edits import date_override, location_override
     metadata = dict(_get_photo_metadata(photo_path))
     override = location_override(photo_path)
     if override is not None:
@@ -214,8 +215,7 @@ def read_local_metadata(filename, modified, size):
     # Fallback: use file modification time when no EXIF date is available.
     if not exif_date_found:
         try:
-            from datetime import timezone
-            file_time = datetime.fromtimestamp(modified / 1e9, tz=timezone.utc).replace(tzinfo=None)
+            file_time = datetime.fromtimestamp(modified / 1e9, tz=UTC).replace(tzinfo=None)
             metadata["dateTimeOriginal"] = file_time.isoformat()
             metadata["dateSource"] = "file"
         except (OSError, ValueError, OverflowError):

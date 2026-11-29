@@ -4,8 +4,8 @@ import logging
 import os
 import sys
 import time
-from pathlib import Path
 from logging.handlers import RotatingFileHandler
+from pathlib import Path
 
 _startup_started = time.monotonic()
 _bootstrap_handlers = []
@@ -37,66 +37,101 @@ if __name__ == '__main__':
 
     sys.excepthook = log_unhandled_exception
 
-from flask import Flask, g, render_template, request, redirect, url_for, session, flash, stream_with_context, Response, jsonify, send_from_directory
+import collections
+import glob
+import io
 import json
 import re
-from flask_babel import Babel, _
-import subprocess
-import psutil
-import glob
-import requests
-import threading
-import collections
-import shutil
-import io
-import tempfile
-from datetime import datetime, timedelta
-from werkzeug.utils import secure_filename
-from werkzeug.security import check_password_hash
 import secrets
+import shutil
 import signal
+import subprocess
+import tempfile
+import threading
 import traceback
+from datetime import datetime, timedelta
+
+import psutil
+import requests
+from flask import (
+    Flask,
+    Response,
+    flash,
+    g,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    send_from_directory,
+    session,
+    stream_with_context,
+    url_for,
+)
+from flask_babel import Babel, _
+from werkzeug.security import check_password_hash
+from werkzeug.utils import secure_filename
 
 from version import __version__ as APP_VERSION
 
 logging.getLogger(__name__).info("Startup: loading photo download and slideshow managers")
-from utils.auth import login_required # type: ignore
+from utils.app_mode import get_app_mode
+from utils.auth import login_required  # type: ignore
+from utils.config_manager import load_config, save_config
+from utils.playlist_manager import load_playlists, save_playlists
+
 # Mode-aware display process control: these resolve to the Pygame
 # slideshow in picture_frame mode and to background_updater.py in
 # background_updater mode.
 from utils.slideshow_manager import (
     is_display_process_running,
-    start_display_process,
-    stop_display_process,
     restart_display_process,
     restart_display_process_for_update,
+    start_display_process,
+    stop_display_process,
     switch_app_mode,
 )
-from utils.app_mode import get_app_mode
-from utils.config_manager import load_config, save_config
-from utils.playlist_manager import load_playlists, save_playlists
+
 logging.getLogger(__name__).info("Startup: loading authentication, network, and display utilities")
 from utils.auth_manager import change_password
-from utils.network_manager import get_interface_status, set_interface_state
-from utils.wifi_manager import set_wifi_config # Import the new utility
 from utils.display_manager import get_display_output_name, set_display_power
+from utils.network_manager import get_interface_status, set_interface_state
+from utils.wifi_manager import set_wifi_config  # Import the new utility
+
 logging.getLogger(__name__).info("Startup: loading photo preparation and import utilities")
-from utils.prepare_all_photos import prepare_all_photos, prepare_all_photos_with_progress
-from utils.import_usb_photos import import_usb_photos  # Moved to utils.
-from utils.metadata_utils import get_photo_metadata, format_photo_metadata, format_preview_location
-from utils.photo_import import PHOTO_EXTENSIONS, photo_digest, stream_digest
-from utils.photo_crop import original_photo, oriented_image, validate_crop, load_crops, save_crops, CROP_LOCK
-from utils.image_filters import apply_filter_to_image, add_text_to_polaroid, add_text_to_image
-from utils.frames import FRAME_STYLES, render_frame
-from utils.weather_cities import CITIES as WEATHER_CITIES
-from utils.path_utils import to_static_url_path
 from platform_utils import (
     IS_LINUX,
+    enqueue_slideshow_command,
     get_cancel_flag_path,
     get_credentials_path,
     get_status_file,
-    enqueue_slideshow_command,
 )
+from utils.frames import FRAME_STYLES, render_frame
+from utils.image_filters import (
+    add_text_to_image,
+    add_text_to_polaroid,
+    apply_filter_to_image,
+)
+from utils.import_usb_photos import import_usb_photos  # Moved to utils.
+from utils.metadata_utils import (
+    format_photo_metadata,
+    format_preview_location,
+    get_photo_metadata,
+)
+from utils.path_utils import to_static_url_path
+from utils.photo_crop import (
+    CROP_LOCK,
+    load_crops,
+    oriented_image,
+    original_photo,
+    save_crops,
+    validate_crop,
+)
+from utils.photo_import import PHOTO_EXTENSIONS, photo_digest, stream_digest
+from utils.prepare_all_photos import (
+    prepare_all_photos,
+    prepare_all_photos_with_progress,
+)
+from utils.weather_cities import CITIES as WEATHER_CITIES
 
 APP_INSTANCE_ID = secrets.token_hex(8)
 
@@ -140,7 +175,7 @@ LOGS_DIR.mkdir(exist_ok=True)
 class StripAnsiFormatter(logging.Formatter):
     """Formatter that strips ANSI codes (colors) from logs."""
     ANSI_ESCAPE = re.compile(r'\x1b\[[0-9;]*m')
-    
+
     def format(self, record):
         formatted = super().format(record)
         return self.ANSI_ESCAPE.sub('', formatted)
@@ -155,7 +190,7 @@ class EmojiFormatter(StripAnsiFormatter):
         "ERROR": "❌",
         "CRITICAL": "🔥"
     }
-    
+
     def format(self, record):
         emoji = self.EMOJI_MAP.get(record.levelname, "")
         record.emoji = emoji
@@ -164,7 +199,7 @@ class EmojiFormatter(StripAnsiFormatter):
 
 class CleanWerkzeugFormatter(EmojiFormatter):
     """Werkzeug formatter that cleans up HTTP logs."""
-    
+
     def format(self, record):
         # If this is a Werkzeug log with the standard HTTP format.
         if record.name == 'werkzeug' and ' - - [' in record.getMessage():
@@ -176,7 +211,7 @@ class CleanWerkzeugFormatter(EmojiFormatter):
                 emoji = self.EMOJI_MAP.get(record.levelname, "")
                 record.emoji = emoji
                 return StripAnsiFormatter.format(self, record)
-        
+
         return super().format(record)
 
 # >>> NEW: get the log level from config.
@@ -307,17 +342,17 @@ babel = Babel(app, locale_selector=get_locale)
 @app.context_processor
 def inject_locale():
     """Inject the get_locale function into the template context."""
-    return dict(get_locale=get_locale)
+    return {'get_locale': get_locale}
 
 @app.context_processor
 def inject_instance_id():
     """Inject the instance ID for restart tracking."""
-    return dict(APP_INSTANCE_ID=APP_INSTANCE_ID)
+    return {'APP_INSTANCE_ID': APP_INSTANCE_ID}
 
 @app.context_processor
 def inject_version():
     """Inject the application version into all template contexts."""
-    return dict(APP_VERSION=APP_VERSION)
+    return {'APP_VERSION': APP_VERSION}
 
 
 @app.context_processor
@@ -328,7 +363,7 @@ def inject_server_ip():
     host = None
     if has_request_context():
         host = (request.host or "").split(":")[0] or None
-    return dict(SERVER_IP=host or get_server_ip())
+    return {'SERVER_IP': host or get_server_ip()}
 
 
 # Base paths
@@ -394,7 +429,7 @@ def get_screen_resolution():
         # For now, use the active output.
         result = subprocess.run(['swaymsg', '-t', 'get_outputs'], capture_output=True, text=True, check=True, env=os.environ)
         outputs = json.loads(result.stdout)
-        
+
         # --- MODIFICATION ---
         # Find the first output with a configured mode, whether active or not.
         # This is more reliable because the display may be off or asleep.
@@ -403,7 +438,7 @@ def get_screen_resolution():
                 mode = output['current_mode']
                 logger.info(f"Resolution detected on output '{output.get('name')}': {mode['width']}x{mode['height']} (Active: {output.get('active', False)})")
                 return mode['width'], mode['height']
-        
+
         logger.info("😒 No output with a configured mode found (display asleep?); using the fallback resolution from config.")
         return default_width, default_height
     except (subprocess.CalledProcessError, json.JSONDecodeError, FileNotFoundError, IndexError) as e:
@@ -448,7 +483,7 @@ def load_filter_states():
     try:
         with open(FILTER_STATES_PATH, 'r') as f:
             return json.load(f)
-    except (json.JSONDecodeError, IOError):
+    except (OSError, json.JSONDecodeError):
         return {}
 
 def save_filter_states(states):
@@ -466,7 +501,7 @@ def load_favorites():
     try:
         with open(FAVORITES_PATH, 'r') as f:
             return json.load(f)
-    except (json.JSONDecodeError, IOError):
+    except (OSError, json.JSONDecodeError):
         return []
 
 def save_favorites(favorites_list):
@@ -484,7 +519,7 @@ def load_polaroid_texts():
     try:
         with open(POLAROID_TEXTS_PATH, 'r') as f:
             return json.load(f)
-    except (json.JSONDecodeError, IOError):
+    except (OSError, json.JSONDecodeError):
         return {}
 
 def save_polaroid_texts(texts_dict):
@@ -502,7 +537,7 @@ def load_text_states():
     try:
         with open(TEXT_STATES_PATH, 'r', encoding='utf-8') as f:
             return json.load(f)
-    except (json.JSONDecodeError, IOError):
+    except (OSError, json.JSONDecodeError):
         return {}
 
 def save_text_states(states):
@@ -510,7 +545,7 @@ def save_text_states(states):
     try:
         with open(TEXT_STATES_PATH, 'w', encoding='utf-8') as f:
             json.dump(states, f, indent=4)
-    except IOError as e:
+    except OSError as e:
         logger.info(f"😒 Error saving text states: {e}")
 
 def get_photo_source_labels(sources):
@@ -534,7 +569,7 @@ def get_prepared_photos_by_source():
     favorites = load_favorites()
     polaroid_texts = load_polaroid_texts()
     text_states = load_text_states()
-    
+
     # Load config for anniversary boost.
     app_config = load_config()
     anniversary_boost_enabled = app_config.get("anniversary_boost_enabled", False)
@@ -542,11 +577,11 @@ def get_prepared_photos_by_source():
         for source_dir in base_prepared_dir.iterdir():
             if source_dir.is_dir():
                 source_name = source_dir.name
-                
+
                 # List all files (images and videos).
                 all_files_in_dir = list(source_dir.iterdir())
                 all_filenames = {f.name for f in all_files_in_dir}
-                
+
                 # Identify base media (not Polaroid, thumbnail, or postcard variants).
                 base_media = sorted(
                     [f for f in all_files_in_dir if f.is_file() and not f.name.endswith(('_polaroid.jpg', '_thumbnail.jpg', '_postcard.jpg') + tuple(f'_{style}.jpg' for style in FRAME_STYLES))]
@@ -557,7 +592,7 @@ def get_prepared_photos_by_source():
                     media_name = media_path_obj.name
                     media_relative_path = f"{source_name}/{media_name}"
                     media_type = 'video' if media_path_obj.suffix.lower() in VIDEO_EXTENSIONS else 'image'
-                    
+
                     media_item = {
                         "path": media_relative_path,
                         "type": media_type,
@@ -579,10 +614,10 @@ def get_prepared_photos_by_source():
                                 "fileModifiedAt", "fileCreatedAt"
                             ]
                             date_taken_str = next((photo_metadata.get(field) for field in date_priority if photo_metadata.get(field)), None)
-                            
+
                             if date_taken_str:
                                 try:
-                                    photo_date = datetime.fromisoformat(date_taken_str.replace('Z', '+00:00'))
+                                    photo_date = datetime.fromisoformat(date_taken_str)
                                     if photo_date.month == datetime.now().month and photo_date.day == datetime.now().day:
                                         media_item["is_anniversary"] = True
                                 except Exception as e:
@@ -603,12 +638,12 @@ def get_prepared_photos_by_source():
                         thumbnail_name = f"{media_path_obj.stem}_thumbnail.jpg"
                         if thumbnail_name in all_filenames:
                             media_item["thumbnail_path"] = f"{source_name}/{thumbnail_name}"
-                    
+
                     media_data_list.append(media_item)
-                
+
                 if media_data_list:
                     media_by_source[source_name] = media_data_list
-                    
+
     return media_by_source
 
 # --- Routes principales ---
@@ -631,7 +666,7 @@ def handle_upload():
         return redirect(url_for('upload_page'))
 
     PENDING_UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
-    
+
     count = 0
     for file in files:
         if file:
@@ -671,7 +706,7 @@ def get_pending_photos():
         # Sort by modification date (newest first).
         files_with_mtime.sort(key=lambda x: x[1], reverse=True)
         pending_files = [f[0] for f in files_with_mtime]
-        
+
         logger.debug(f"Found {len(pending_files)} pending photos.")
 
         # Return a structured response and add no-cache headers.
@@ -731,7 +766,7 @@ def manage_pending_photo():
                 # Check that preparation completed successfully by reading the event stream.
                 if update.get("type") == "done":
                     preparation_successful = True
-            
+
             if preparation_successful:
                 pending_path.unlink() # Delete the original only if everything succeeded.
 
@@ -872,7 +907,7 @@ def configure():
 
     if request.method == 'POST':
         for key in [
-            'display_duration', 
+            'display_duration',
             'active_start_weekday', 'active_end_weekday',
             'active_start_weekend', 'active_end_weekend',
             'screen_height_percent', 'clock_font_size', 'clock_color',
@@ -922,7 +957,7 @@ def configure():
                         config[key] = 0.0 # Default to no transition
                 else: # Handle text fields.
                     config[key] = value
-        
+
         # Apply the time zone to the system if it changed.
         if 'timezone' in request.form:
             new_tz = request.form.get('timezone')
@@ -940,7 +975,7 @@ def configure():
         for key in ['photo_date_format', 'country_flag_size', 'photo_location_format', 'photo_metadata_color', 'photo_metadata_outline_color', 'photo_metadata_font_path', 'photo_metadata_position', 'photo_metadata_background_color', 'country_flag_position']:
             if key in request.form:
                 config[key] = request.form.get(key)
-        
+
         # Integer metadata fields.
         for key in ['photo_metadata_font_size', 'photo_metadata_offset_x', 'photo_metadata_offset_y', 'country_flag_offset_x', 'country_flag_offset_y']:
             if key in request.form:
@@ -955,7 +990,7 @@ def configure():
                 config['country_flag_opacity'] = float(request.form.get('country_flag_opacity'))
             except (ValueError, TypeError):
                 config['country_flag_opacity'] = 1.0
-        
+
         # Prefer the resolution submitted in the form; otherwise detect it automatically.
         form_width = request.form.get('display_width')
         form_height = request.form.get('display_height')
@@ -1027,7 +1062,7 @@ def configure():
 
     # --- NEW: Create a flat favorites list for the new tab ---
     favorite_photos = []
-    for source, media_list in prepared_media_by_source.items():
+    for media_list in prepared_media_by_source.values():
         for media in media_list:
             if media.get('is_favorite'):
                 favorite_photos.append(media)
@@ -1061,7 +1096,7 @@ def import_usb():
             for update in import_usb_photos():
                 yield stream_event(update)
         except Exception as e:
-            yield stream_event({"type": "error", "message": f"Critical error: {str(e)}"})
+            yield stream_event({"type": "error", "message": f"Critical error: {e!s}"})
 
     return Response(generate(), mimetype='text/event-stream', headers={"Cache-Control": "no-cache", "Connection": "keep-alive"})
 
@@ -1162,7 +1197,7 @@ def import_smartphone():
 
         except Exception as e:
             logger.exception("[Import Smartphone] Import failed")
-            yield stream_event({"type": "error", "message": f"Critical error during import: {str(e)}"})
+            yield stream_event({"type": "error", "message": f"Critical error during import: {e!s}"})
 
     return Response(generate(), mimetype='text/event-stream', headers={"Cache-Control": "no-cache", "Connection": "keep-alive"})
 
@@ -1189,9 +1224,9 @@ def prepare_photos():
         """Generate progress events with keep-alive pings."""
         import queue
         import threading
-        
+
         q = queue.Queue()
-        
+
         def run_preparation():
             try:
                 config = load_config()
@@ -1216,7 +1251,7 @@ def prepare_photos():
                     q.put(update)
                 q.put(None) # End marker
             except Exception as e:
-                q.put({"type": "error", "message": f"Server error during preparation: {str(e)}"})
+                q.put({"type": "error", "message": f"Server error during preparation: {e!s}"})
                 q.put(None)
 
         # Start processing in a background thread.
@@ -1231,13 +1266,13 @@ def prepare_photos():
                 update = q.get(timeout=10)
                 if update is None:
                     break
-                
+
                 # Add the prepared image URL in the main thread (which has the active Flask request context).
                 if update.get("current_photo_path"):
                     update["current_photo_url"] = url_for('static', filename=to_static_url_path(f"prepared/{source}/{update['current_photo_path']}"))
-                
+
                 yield f"data: {json.dumps(update, ensure_ascii=False)}\n\n"
-                
+
                 if update.get("type") == "error":
                     break
             except queue.Empty:
@@ -1266,7 +1301,7 @@ def test_stormglass_api():
 
         headers = {'Authorization': api_key}
         params = { 'lat': lat, 'lng': lon, 'start': start_time_utc.isoformat(), 'end': end_time_utc.isoformat() }
-        
+
         response = requests.get('https://api.stormglass.io/v2/tide/extremes/point', params=params, headers=headers, timeout=10)
 
         if response.status_code == 200:
@@ -1329,20 +1364,20 @@ def force_tide_update():
 
         headers = {'Authorization': api_key}
         params = {'lat': lat, 'lng': lon, 'start': start_time_utc.isoformat(), 'end': end_time_utc.isoformat()}
-        
+
         response = requests.get('https://api.stormglass.io/v2/tide/extremes/point', params=params, headers=headers, timeout=15)
         response.raise_for_status()
-        
+
         extremes_data = response.json().get('data', [])
         now_utc = datetime.utcnow().replace(tzinfo=None)
-        future_extremes = [e for e in extremes_data if datetime.fromisoformat(e['time'].replace('Z', '+00:00')).replace(tzinfo=None) > now_utc]
+        future_extremes = [e for e in extremes_data if datetime.fromisoformat(e['time']).replace(tzinfo=None) > now_utc]
 
         if not future_extremes:
             return jsonify({"success": False, "message": "No future tides found by the API."})
 
         # --- FIX: Save all upcoming tides, not just the next two ---
         data_to_cache = {'data': future_extremes, 'timestamp': datetime.now().isoformat()}
-        
+
         tide_cache_path.parent.mkdir(exist_ok=True)
         with open(tide_cache_path, 'w') as f:
             json.dump(data_to_cache, f, indent=2)
@@ -1373,7 +1408,7 @@ def schedule_worker():
     based on the configured active hours.
     """
     logger.debug("📅️🔄 Starting the slideshow scheduling worker")
-    
+
     # --- One-time startup sequence ---
     # This section runs only once when the application starts.
     try:
@@ -1398,11 +1433,11 @@ def schedule_worker():
                 logger.info(f"📅 Resolution {width}x{height} successfully applied to {output_name}")
             except Exception as e:
                 logger.error(f"❌ Failed to force the resolution at startup: {e}")
-        
+
         # Calculate active hours based on the day (weekday vs. weekend).
         now = datetime.now()
         is_weekend = now.weekday() in (4, 5)
-        
+
         if is_weekend:
             start_str = config.get("active_start_weekend", config.get("active_start", "07:00"))
             end_str = config.get("active_end_weekend", config.get("active_end", "23:00"))
@@ -1428,10 +1463,10 @@ def schedule_worker():
     while True:
         try:
             config = load_config()
-            
+
             now = datetime.now()
             is_weekend = now.weekday() in (4, 5)
-            
+
             if is_weekend:
                 start_str = config.get("active_start_weekend", config.get("active_start", "07:00"))
                 end_str = config.get("active_end_weekend", config.get("active_end", "23:00"))
@@ -1515,7 +1550,7 @@ def import_usb_progress():
             prepare_all_photos()
             yield "Done. (100%)\n"
         except Exception as e:
-            yield f"Error: {str(e)}\n"
+            yield f"Error: {e!s}\n"
     return Response(generate(), mimetype="text/plain")
 
 
@@ -1552,7 +1587,7 @@ def toggle_slideshow():
     save_config(config) # Save config after manual override
 
     return redirect(url_for('configure'))
-    
+
 # --- Suppression photo ---
 @app.route('/delete_photo/<path:photo>', methods=['DELETE'])
 @login_required
@@ -1560,7 +1595,7 @@ def delete_photo(photo):
     try:
         # The relative path has the form 'source/photo_name.jpg'.
         photo_path_obj = Path('static/prepared') / photo
-        
+
         # Determine the paths for alternate versions and the backup.
         polaroid_path = photo_path_obj.with_name(f"{photo_path_obj.stem}_polaroid.jpg")
         postcard_path = photo_path_obj.with_name(f"{photo_path_obj.stem}_postcard.jpg")
@@ -1575,7 +1610,7 @@ def delete_photo(photo):
             postcard_path.unlink()
         if backup_path.is_file():
             backup_path.unlink()
-        
+
         # Delete the filter state for this photo.
         states = load_filter_states()
         if states.pop(photo, None):
@@ -1610,7 +1645,7 @@ def delete_source_photos(source_name):
         if prepared_dir.is_dir():
             shutil.rmtree(prepared_dir)
             logger.info(f"Deleted prepared directory: {prepared_dir}")
-        
+
         if backup_dir.is_dir():
             shutil.rmtree(backup_dir)
             logger.info(f"Deleted backup directory: {backup_dir}")
@@ -1662,10 +1697,10 @@ def system_reboot():
                 print("pictureframe.log deleted")
             except Exception as e:
                 print(f"Error deleting log: {e}")
-    
-    
-    
-    
+
+
+
+
     return render_template('rebooting.html.jinja')
 
 
@@ -1688,11 +1723,11 @@ def trigger_reboot():
             from platform_utils import system_reboot
             if not system_reboot():
                 logger.error("Unable to initiate system reboot.")
-        
+
         reboot_thread = threading.Thread(target=delayed_reboot)
         reboot_thread.daemon = True
         reboot_thread.start()
-        
+
         return jsonify({"success": True, "message": "Restart initiated."})
     except Exception as e:
         return jsonify({"success": False, "message": str(e)}), 500
@@ -1710,14 +1745,14 @@ def ping():
     else:
         start_str = config.get("active_start_weekday", config.get("active_start", "07:00"))
         end_str = config.get("active_end_weekday", config.get("active_end", "22:00"))
-    
+
     is_active = True
     try:
         start_t = datetime.strptime(start_str, "%H:%M").time()
         end_t = datetime.strptime(end_str, "%H:%M").time()
         now_t = now.time()
         is_active = (start_t <= now_t <= end_t) if start_t <= end_t else (now_t >= start_t or now_t <= end_t)
-    except: pass
+    except Exception: pass
 
     return jsonify({
         "status": "ok",
@@ -1735,7 +1770,7 @@ def ping():
 def update_status():
     """Return git repo status and backup info for the update UI."""
     try:
-        from platform_utils import is_git_repo, git_has_updates, git_backup_exists
+        from platform_utils import git_backup_exists, git_has_updates, is_git_repo
         if not is_git_repo():
             return jsonify({"is_git_repo": False, "current_version": APP_VERSION})
         has_updates, info = git_has_updates()
@@ -1758,7 +1793,7 @@ def update_status():
 @login_required
 def trigger_update():
     """Generate and launch the update script, then exit the app."""
-    from platform_utils import is_git_repo, generate_update_script
+    from platform_utils import generate_update_script, is_git_repo
     if not is_git_repo():
         return jsonify({"success": False, "message": _("The application is not in a git repository.")}), 400
     try:
@@ -1794,7 +1829,7 @@ def trigger_update():
 @login_required
 def delete_backup():
     """Delete the update backup directory."""
-    from platform_utils import git_delete_backup, git_backup_exists
+    from platform_utils import git_backup_exists, git_delete_backup
     if not git_backup_exists():
         return jsonify({"success": False, "message": _("No backup file selected.")}), 400
     if git_delete_backup():
@@ -1806,7 +1841,7 @@ def delete_backup():
 @login_required
 def revert_to_backup():
     """Revert to the backup by launching the update script with rollback."""
-    from platform_utils import git_backup_exists, generate_update_script
+    from platform_utils import generate_update_script, git_backup_exists
     if not git_backup_exists():
         return jsonify({"success": False, "message": _("No backup to restore.")}), 400
 
@@ -1860,7 +1895,7 @@ def restart_app():
     # Start the restart in a thread so it does not block the HTTP response.
     restart_thread = threading.Thread(target=do_restart)
     restart_thread.start()
-    
+
     flash(_("The web application is rebooting... the page will be inaccessible for a few seconds."), "success")
     return redirect(url_for('configure'))
 
@@ -1916,7 +1951,7 @@ def play_playlist():
         # Write the data to the temporary file that the slideshow will read.
         with open(CUSTOM_PLAYLIST_FILE, 'w') as f:
             json.dump(playlist_data_to_save, f)
-        
+
         # Restart the slideshow to load the new playlist without turning off the display.
         restart_display_process_for_update()
 
@@ -1932,7 +1967,7 @@ def restart_standard_slideshow():
         # Ensure the custom playlist file is removed.
         if os.path.exists(CUSTOM_PLAYLIST_FILE):
             os.remove(CUSTOM_PLAYLIST_FILE)
-        
+
         # Restart the slideshow in standard mode without turning off the display.
         restart_display_process_for_update()
         return jsonify({"success": True, "message": "Standard slideshow restarted."})
@@ -1947,7 +1982,7 @@ def toggle_sleep_api():
     if request.remote_addr != '127.0.0.1':
         logger.warning(f"Unauthorized access attempt to toggle_sleep from {request.remote_addr}")
         return jsonify({"success": False, "message": "Unauthorized access."}), 403
-    
+
     try:
         if is_display_process_running():
             logger.info("API toggle_sleep: slideshow running -> stopping.")
@@ -1981,7 +2016,7 @@ def create_playlist():
         return jsonify({"success": False, "message": "The playlist name is required."}), 400
 
     playlists = load_playlists()
-    
+
     # Check whether a playlist with the same name already exists.
     if any(p['name'].lower() == name.strip().lower() for p in playlists):
         return jsonify({"success": False, "message": "A playlist with this name already exists."}), 409
@@ -2010,7 +2045,7 @@ def update_playlist_music(playlist_id):
             playlist['music_file'] = music_file
             found = True
             break
-    
+
     if not found:
         return jsonify({"success": False, "message": "Playlist not found."}), 404
 
@@ -2037,14 +2072,14 @@ def delete_music_file(filename):
     # secure_filename() is unnecessary here and can cause problems if the name changes during
     # sanitization (e.g. spaces replaced by underscores).
     music_path = BASE_DIR / "static" / "music" / filename
-    
+
     if music_path.exists() and music_path.is_file():
         try:
             music_path.unlink()
             logger.info(f"🎵 Music deleted: {filename}")
             return jsonify({"success": True, "message": f"File '{filename}' deleted successfully."})
         except Exception as e:
-            return jsonify({"success": False, "message": f"Error while deleting: {str(e)}"}), 500
+            return jsonify({"success": False, "message": f"Error while deleting: {e!s}"}), 500
     else:
         logger.warning(f"❌ Attempt to delete missing file: {music_path}")
         return jsonify({"success": False, "message": "File not found."}), 404
@@ -2055,11 +2090,11 @@ def upload_music():
     """Upload a new music file to static/music/."""
     if 'music_file' not in request.files:
         return jsonify({"success": False, "message": "No file selected."}), 400
-    
+
     file = request.files['music_file']
     if file.filename == '':
         return jsonify({"success": False, "message": "No file selected."}), 400
-    
+
     if file and file.filename.lower().endswith(('.mp3', '.wav')):
         filename = secure_filename(file.filename)
         music_dir = BASE_DIR / "static" / "music"
@@ -2087,7 +2122,7 @@ def rename_playlist(playlist_id):
         return jsonify({"success": False, "message": "The new name cannot be empty."}), 400
 
     playlists = load_playlists()
-    
+
     if any(p['name'].lower() == new_name.strip().lower() and p.get('id') != playlist_id for p in playlists):
         return jsonify({"success": False, "message": "Another playlist with this name already exists."}), 409
 
@@ -2146,8 +2181,8 @@ def reorder_playlist(playlist_id):
     new_photo_order = data['photos']
 
     try:
-        playlists = load_playlists() 
-        
+        playlists = load_playlists()
+
         playlist_found = False
         for playlist in playlists:
             if playlist.get('id') == playlist_id:
@@ -2162,11 +2197,11 @@ def reorder_playlist(playlist_id):
                 playlist['photos'] = new_photo_order
                 playlist_found = True
                 break
-        
+
         if not playlist_found:
             return jsonify({"success": False, "message": "Playlist not found."}), 404
 
-        save_playlists(playlists) 
+        save_playlists(playlists)
 
         return jsonify({"success": True, "message": "Playlist order saved."})
 
@@ -2200,7 +2235,7 @@ def display_power():
     """Turn the display on or off."""
     if request.remote_addr != '127.0.0.1':
         return jsonify({"success": False, "message": "Unauthorized access."}), 403
-    
+
     data = request.get_json()
     state = data.get('state') # 'on' or 'off'
 
@@ -2231,7 +2266,7 @@ def play_source_as_playlist(source_name):
         return jsonify({"success": False, "message": f"Source '{source_label}' does not exist."}), 404
 
     photos = [
-        f"{source_name}/{f.name}" for f in source_dir.iterdir() 
+        f"{source_name}/{f.name}" for f in source_dir.iterdir()
         if f.is_file() and not f.name.endswith(('_polaroid.jpg', '_thumbnail.jpg', '_postcard.jpg'))
     ]
 
@@ -2239,15 +2274,15 @@ def play_source_as_playlist(source_name):
         return jsonify({"success": False, "message": f"Source '{source_label}' is empty."}), 400
 
     playlist_data = {"name": f"Source: {source_label}", "photos": photos}
-    
+
     try:
         with open(CUSTOM_PLAYLIST_FILE, 'w', encoding='utf-8') as f:
             json.dump(playlist_data, f)
-        
+
         stop_display_process()
         time.sleep(1.5) # Allow a little more time for shutdown.
         start_display_process()
-        
+
         return jsonify({"success": True, "message": f"Starting slideshow for source '{source_label}'."})
     except Exception as e:
         return jsonify({"success": False, "message": f"Error starting the source playlist: {e}"}), 500
@@ -2259,7 +2294,7 @@ def toggle_source():
     if request.remote_addr != '127.0.0.1':
         app.logger.warning(f"Unauthorized access to /api/sources/toggle from {request.remote_addr}")
         return jsonify({"success": False, "message": "Unauthorized access."}), 403
-        
+
     data = request.get_json()
     source_name = data.get('source')
     state = data.get('state') # 'on' or 'off'
@@ -2282,12 +2317,12 @@ def toggle_source():
             display_sources.discard(source_name)
             action_msg = "disabled"
 
-        new_sources_list = sorted(list(display_sources))
+        new_sources_list = sorted(display_sources)
         config['display_sources'] = new_sources_list
         app.logger.info(f"Sources after update (before saving): {new_sources_list}")
         save_config(config)
         app.logger.info("Configuration successfully saved to config.json.")
-        
+
         # The slideshow detects the change automatically on its next cycle.
         # It no longer needs a forced restart, which caused the timeout.
         source_label = get_photo_source_labels([source_name])[source_name]
@@ -2302,7 +2337,7 @@ def set_slideshow_duration():
     # Security: accept requests only from this machine.
     if request.remote_addr != '127.0.0.1':
         return jsonify({"success": False, "message": "Unauthorized access."}), 403
-    
+
     data = request.get_json()
     duration = data.get('duration')
 
@@ -2318,14 +2353,14 @@ def set_slideshow_duration():
         else:
             config['display_duration'] = duration
         save_config(config)
-        
+
         # Restart the slideshow to apply the new duration.
         if is_display_process_running():
             stop_display_process()
             time.sleep(1) # Give the process time to finish
-        
+
         start_display_process()
-        
+
         return jsonify({"success": True, "message": f"Display duration set to {duration} seconds."})
     except Exception as e:
         app.logger.error(f"Error changing the display duration: {e}", exc_info=True)
@@ -2380,7 +2415,7 @@ def toggle_notifications_api():
     """Toggle notification display in the slideshow."""
     if not session.get('logged_in') and request.remote_addr != '127.0.0.1':
         return jsonify({"success": False, "message": "Unauthorized access."}), 403
-    
+
     try:
         config = load_config()
         new_state = not bool(config.get("notifications_enabled", True))
@@ -2522,7 +2557,7 @@ def get_smart_plug_status():
     try:
         response = requests.get(status_url, headers=headers, timeout=5)
         response.raise_for_status() # Raise an exception for HTTP error codes (4xx or 5xx).
-        
+
         data = response.json()
         # For Home Assistant, the state is in the 'state' key.
         plug_state = data.get('state', 'unknown').lower()
@@ -2535,10 +2570,10 @@ def get_smart_plug_status():
         # Handle authentication errors specifically to provide better feedback.
         if e.response.status_code == 401:
             return jsonify({"status": "error", "message": "Error 401: Unauthorized. Check your Home Assistant access token."})
-        return jsonify({"status": "error", "message": f"HTTP error: {str(e)}"})
+        return jsonify({"status": "error", "message": f"HTTP error: {e!s}"})
     except requests.exceptions.RequestException as e:
         # Return a more explicit error.
-        return jsonify({"status": "error", "message": f"Connection error: {str(e)}"})
+        return jsonify({"status": "error", "message": f"Connection error: {e!s}"})
 
 @app.route('/get_current_resolution')
 @login_required
@@ -2547,7 +2582,7 @@ def get_current_resolution_route():
     Endpoint to get the screen resolution when the slideshow is active.
     """
     width, height = get_screen_resolution()
-    
+
     if width and height:
          return jsonify({"success": True, "width": width, "height": height})
     else:
@@ -2647,7 +2682,7 @@ def get_wifi_status():
     This is more robust and faster than making multiple calls to different commands.
     """
     interface = "wlan0" # Assume wlan0 is the Wi-Fi interface.
-    
+
     # Quickly check whether the Wi-Fi interface exists on the system to avoid running
     # a slow or blocking nmcli command when Wi-Fi is unavailable (e.g. on Pi 2).
     if not os.path.exists(f"/sys/class/net/{interface}"):
@@ -2657,7 +2692,7 @@ def get_wifi_status():
         # Optimized command to retrieve all information at once in terse mode (-t).
         cmd = ['nmcli', '-t', '-f', 'GENERAL.STATE,GENERAL.CONNECTION,IP4.ADDRESS', 'dev', 'show', interface]
         result = subprocess.run(cmd, capture_output=True, text=True, check=True, timeout=5)
-        
+
         output_map = {}
         for line in result.stdout.strip().split('\n'):
             if ':' in line:
@@ -2667,7 +2702,7 @@ def get_wifi_status():
         state_code_str = output_map.get('GENERAL.STATE', '0').split(' ')[0]
         state_code = int(state_code_str) if state_code_str.isdigit() else 0
         is_connected = (state_code == 100)
-        
+
         if is_connected:
             ssid = output_map.get('GENERAL.CONNECTION', 'Inconnu')
             ip_address = output_map.get('IP4.ADDRESS[1]', 'N/A').split('/')[0]
@@ -2700,7 +2735,7 @@ def change_password_route():
     if new_password != confirm_password:
         flash(_("The passwords do not match."), "danger")
         return redirect(url_for('configure'))
-    
+
     if len(new_password) < 6:
         flash(_("Password must contain at least 6 characters."), "warning")
         return redirect(url_for('configure'))
@@ -2720,7 +2755,7 @@ def get_interface_status_api(interface_name):
     # Validate the interface name for security.
     if not re.match(r'^[a-zA-Z0-9-]+$', interface_name):
         return jsonify({"success": False, "message": "Invalid interface name."}), 400
-    
+
     status = get_interface_status(interface_name)
     return jsonify({"success": True, **status})
 
@@ -2734,7 +2769,7 @@ def set_interface_state_api():
 
     if not interface_name or not state in ['up', 'down']:
         return jsonify({"success": False, "message": "Invalid data."}), 400
-    
+
     if not re.match(r'^[a-zA-Z0-9-]+$', interface_name):
         return jsonify({"success": False, "message": "Invalid interface name."}), 400
 
@@ -2781,7 +2816,7 @@ def restore_settings_api():
         flash(_("Invalid or corrupted backup file. This is not a valid JSON file."), "danger")
     except Exception as e:
         flash(_("Restore error: %(error)s", error=e), "danger")
-    
+
     return redirect(url_for('configure'))
 
 def get_cpu_temperature():
@@ -2818,7 +2853,7 @@ def get_system_info_api():
 
         # CPU temperature.
         current_temp_float = get_cpu_temperature()
-        
+
         # Add the reading to history if it is valid.
         if current_temp_float is not None:
             cpu_temp_history.append({
@@ -2889,7 +2924,7 @@ def list_logs():
 def get_logs_api():
     """Return the contents of the specified log file."""
     log_type = request.args.get('type', 'app')
-    
+
     log_info = LOG_FILES_MAP.get(log_type)
     if not log_info:
         return jsonify({"success": False, "message": "Invalid log type."})
@@ -2994,7 +3029,7 @@ def get_tide_info_api():
     try:
         with open(tide_cache_path, 'r') as f:
             cache_data = json.load(f)
-        
+
         last_update_iso = cache_data.get('timestamp')
         last_update_dt = datetime.fromisoformat(last_update_iso)
         last_update_str = last_update_dt.strftime('%d/%m/%Y at %H:%M:%S')
@@ -3003,9 +3038,9 @@ def get_tide_info_api():
 
         if cache_data.get('cooldown'):
             api_status = f"Cooldown active (API quota may have been reached). Next attempt after {(last_update_dt + timedelta(hours=12)).strftime('%H:%M')}."
-        
+
         tides_data = cache_data.get('data', [])
-        
+
         # --- FIX: Handle the legacy cache format (dictionary) ---
         if not tides_data or not isinstance(tides_data, list):
             api_status = "No valid tide data in the cache. Force an update."
@@ -3032,7 +3067,7 @@ def get_tide_info_api():
 
         return jsonify({"success": True, "last_update": last_update_str, "tides": formatted_tides, "api_status": api_status})
     except (json.JSONDecodeError, KeyError, Exception) as e:
-        return jsonify({"success": False, "message": f"Error reading cache: {str(e)}"})
+        return jsonify({"success": False, "message": f"Error reading cache: {e!s}"})
 
 @app.route('/api/apply_filter', methods=['POST'])
 @login_required
@@ -3056,7 +3091,12 @@ def apply_filter_api():
         return jsonify({"success": False, "message": f"Photo not found: {photo_full_path}"}), 404
 
     try:
-        from utils.photo_edits import EDIT_LOCK, filter_strength, update_edit, validate_strength
+        from utils.photo_edits import (
+            EDIT_LOCK,
+            filter_strength,
+            update_edit,
+            validate_strength,
+        )
         strength = validate_strength(data.get('strength', filter_strength(photo_full_path)))
         with EDIT_LOCK:
             previous_image = photo_full_path.read_bytes()
@@ -3183,6 +3223,7 @@ def photo_crop():
 
 
 from utils.photo_edit_routes import register_photo_edit_routes
+
 register_photo_edit_routes(app, PREPARED_DIR, _)
 
 @app.route('/api/set_photo_filter', methods=['POST'])
@@ -3197,13 +3238,13 @@ def set_photo_filter():
         return jsonify({"success": False, "message": "Missing data."}), 400
 
     states = load_filter_states()
-    
+
     if filter_name in ['none', 'original']:
         # Remove the filter from the state file if it is 'none' or 'original'.
         states.pop(photo_relative_path, None)
     else:
         states[photo_relative_path] = filter_name
-    
+
     save_filter_states(states)
     return jsonify({"success": True, "message": "Filter preference saved."})
 
@@ -3224,9 +3265,9 @@ def toggle_favorite():
         favorites.remove(photo_relative_path)
     else:
         favorites.append(photo_relative_path)
-    
+
     save_favorites(favorites)
-    
+
     return jsonify({"success": True, "is_favorite": not is_currently_favorite})
 
 @app.route('/api/set_polaroid_text', methods=['POST'])
@@ -3312,29 +3353,29 @@ def scan_wifi():
         # Ignore errors in case a scan is already running.
         # This is more reliable on lower-performance hardware such as the Pi Zero 2W.
         subprocess.run(['sudo', '-n', 'nmcli', 'device', 'wifi', 'rescan'], timeout=15, check=False)
-        
+
         # Wait briefly for the scan to finish. Five seconds is a reasonable compromise.
         time.sleep(5)
 
         # Step 2: List the results of the scan just completed.
         cmd = ['sudo', '-n', 'nmcli', '--terse', '--fields', 'SSID,SIGNAL,SECURITY', 'dev', 'wifi', 'list']
         result = subprocess.run(cmd, capture_output=True, text=True, check=True, timeout=10)
-        
+
         output = result.stdout.strip()
-        
+
         # Avoid duplicate SSIDs and keep only the strongest signal.
         seen_ssids = {}
 
         for line in output.split('\n'):
             if not line:
                 continue
-            
+
             # Handle SSIDs containing ':'; nmcli --terse escapes them as '\:'.
             # A simple split is insufficient, so join all but the last two parts.
             parts = line.split(':')
             if len(parts) < 3:
                 continue
-            
+
             security = parts[-1]
             signal = int(parts[-2])
             ssid = ":".join(parts[:-2]).replace('\\:', ':')
@@ -3349,7 +3390,7 @@ def scan_wifi():
                     "signal": signal,
                     "security": security if security else "Open"
                 }
-        
+
         networks = sorted(seen_ssids.values(), key=lambda x: x['signal'], reverse=True)
 
         return jsonify({"success": True, "networks": networks})
@@ -3361,7 +3402,7 @@ def scan_wifi():
     except subprocess.TimeoutExpired:
         return jsonify({"success": False, "message": "The Wi-Fi scan timed out."}), 500
     except Exception as e:
-        return jsonify({"success": False, "message": f"Unexpected error: {str(e)}"}), 500
+        return jsonify({"success": False, "message": f"Unexpected error: {e!s}"}), 500
 
 
 def migrate_guest_folders():
@@ -3413,7 +3454,7 @@ def migrate_guest_folders():
             new_sources.remove(legacy)
             new_sources.add(target_name)
             modified = True
-    
+
     if modified:
         config['display_sources'] = list(new_sources)
         save_config(config)
@@ -3510,7 +3551,7 @@ def main():
     # The git update check may touch the network: keep it off the startup path.
     def _git_update_check():
         try:
-            from platform_utils import is_git_repo, git_has_updates
+            from platform_utils import git_has_updates, is_git_repo
             if is_git_repo():
                 has_updates, info = git_has_updates()
                 if has_updates:
@@ -3575,7 +3616,7 @@ def frame_style_api():
                       "subSecCreateDate", "createDate", "fileCreatedAt"):
             if metadata.get(field):
                 date_text = _datetime.fromisoformat(
-                    str(metadata[field]).replace('Z', '+00:00')
+                    str(metadata[field])
                 ).strftime(config.get('photo_date_format', '%d %B %Y %H:%M'))
                 break
     except Exception as exc:  # metadata is optional for frames

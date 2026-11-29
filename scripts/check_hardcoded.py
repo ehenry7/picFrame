@@ -12,7 +12,7 @@ for m in re.finditer(r'>([^<{]+)<', content):
     text = m.group(1).strip()
     if not text:
         continue
-    if text.startswith('{{') or text.startswith('{%'):
+    if text.startswith(('{{', '{%')):
         continue
     if '{{ _(' in m.group(0):
         continue

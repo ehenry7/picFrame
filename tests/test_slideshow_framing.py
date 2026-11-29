@@ -58,7 +58,7 @@ class SlideshowFramingTests(unittest.TestCase):
 
     def test_transition_ends_at_exact_animation_start(self):
         for model in (3, 4):
-            self.namespace["get_pi_model"] = lambda: model
+            self.namespace["get_pi_model"] = lambda model=model: model
             for effect in ("fade", "slide_left", "slide_right", "slide_up", "slide_down", "random"):
                 with self.subTest(model=model, effect=effect):
                     plan = self.namespace["prepare_pan_zoom"](self.base, 64, 48, self.config)
@@ -73,7 +73,7 @@ class SlideshowFramingTests(unittest.TestCase):
                     transition_end = self.pixels()
                     self.assertEqual(transition_end, initial.tobytes())
                     frames = []
-                    with patch.object(pygame.display, "flip", side_effect=lambda: frames.append(self.pixels())):
+                    with patch.object(pygame.display, "flip", side_effect=lambda frames=frames: frames.append(self.pixels())):
                         with patch.object(random, "choice", side_effect=AssertionError("Motion reselected")):
                             self.namespace["display_photo_with_pan_zoom"](
                                 self.screen, self.base, 64, 48, self.config, None,

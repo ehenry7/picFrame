@@ -1,5 +1,7 @@
-import json, sys
+import json
+import sys
 from pathlib import Path
+
 sys.stdout.reconfigure(encoding='utf-8')
 
 PROJECT_DIR = Path(__file__).resolve().parents[1]

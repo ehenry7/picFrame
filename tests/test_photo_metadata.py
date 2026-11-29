@@ -1,14 +1,14 @@
-import tempfile
-import unittest
 import ast
 import logging
 import os
+import tempfile
+import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 import piexif
-from PIL import Image
 from flask import Flask, jsonify, url_for
+from PIL import Image
 from werkzeug.test import Client
 from werkzeug.wrappers import Response
 
@@ -168,8 +168,8 @@ class PhotoMetadataTests(unittest.TestCase):
                   "anniversary_boost_enabled": False}
         namespace = {
             "PREPARED_DIR": prepared.parent.parent, "load_config": lambda: config,
-            "load_filter_states": lambda: {}, "load_favorites": lambda: ["smartphone/photo.jpg"],
-            "load_polaroid_texts": lambda: {}, "load_text_states": lambda: {},
+            "load_filter_states": dict, "load_favorites": lambda: ["smartphone/photo.jpg"],
+            "load_polaroid_texts": dict, "load_text_states": dict,
             "VIDEO_EXTENSIONS": (".mp4",), "get_photo_metadata": metadata_utils.get_photo_metadata,
             "format_photo_metadata": metadata_utils.format_photo_metadata,
             "format_preview_location": metadata_utils.format_preview_location,
@@ -191,6 +191,7 @@ class PhotoMetadataTests(unittest.TestCase):
 
     def test_photo_date_format_save_and_reload(self):
         from flask import request
+
         from utils import config_manager
         source = Path(__file__).resolve().parents[1] / "app.py"
         tree = ast.parse(source.read_text(encoding="utf-8"))

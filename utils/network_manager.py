@@ -1,5 +1,6 @@
-import subprocess
 import re
+import subprocess
+
 
 def get_interface_status(interface_name: str):
     """
@@ -16,7 +17,7 @@ def get_interface_status(interface_name: str):
 
         if "state UP" in ip_addr_output:
             status["state"] = "UP"
-        
+
         # Extract the IP address, if present.
         ip_match = re.search(r"inet (\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})", ip_addr_output)
         if ip_match:
@@ -25,7 +26,7 @@ def get_interface_status(interface_name: str):
     except (subprocess.CalledProcessError, FileNotFoundError):
         # The interface probably does not exist, or the command failed.
         status["state"] = "NOT_FOUND"
-    
+
     return status
 
 def set_interface_state(interface_name: str, state: str):
@@ -34,7 +35,7 @@ def set_interface_state(interface_name: str, state: str):
     """
     # nmcli uses 'connect' for 'up' and 'disconnect' for 'down'.
     action = 'connect' if state == 'up' else 'disconnect'
-    
+
     try:
         # Use nmcli to manage the interface state.
         subprocess.run(

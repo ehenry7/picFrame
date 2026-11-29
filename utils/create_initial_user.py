@@ -1,8 +1,10 @@
+import argparse
 import json
 import secrets
-from werkzeug.security import generate_password_hash
-import argparse
 import sys
+
+from werkzeug.security import generate_password_hash
+
 
 def generate_random_password(length=12):
     """Generate a secure, easy-to-type random password."""
@@ -15,21 +17,21 @@ def create_credentials_file(output_path, username="admin"):
     """Generate a password, hash it, and create credentials.json."""
     password = generate_random_password()
     flask_secret_key = secrets.token_hex(24) # Generate a secure 24-byte key for Flask.
-    
+
     # Hash the password using a secure method.
     # Werkzeug handles salting automatically.
     password_hash = generate_password_hash(password)
-    
+
     credentials = {
         "username": username,
         "password_hash": password_hash,
         "flask_secret_key": flask_secret_key
     }
-    
+
     try:
         with open(output_path, 'w') as f:
             json.dump(credentials, f, indent=2)
-        
+
         # Display the credentials so the user can record them.
         # This is the only time the plaintext password is shown.
         print("\n" + "="*60, file=sys.stderr)
@@ -57,7 +59,7 @@ if __name__ == "__main__":
         default='admin',
         help="Username to create (default: admin)."
     )
-    
+
     args = parser.parse_args()
-    
+
     create_credentials_file(args.output, args.username)

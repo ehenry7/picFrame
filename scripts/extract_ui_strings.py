@@ -49,9 +49,9 @@ STRONG_WORDS = {
     "reinitialiser", "samedi", "semaine", "seulement", "soir", "sont",
     "sous", "supprimer", "toujours", "tous", "tout", "toute", "toutes",
     "tres", "utilisateur", "utilisateurs", "vendredi", "veuillez", "voici",
-    "voila", "votre", "vos", "toujours", "egalement", "desormais",
+    "voila", "votre", "vos", "egalement", "desormais",
     "sauvegarder", "restaurer", "effacer", "reessayer", "chargement",
-    "aucunement", "egalement", "activer", "desactiver", "afficher",
+    "aucunement", "activer", "desactiver", "afficher",
     "affichage", "reglage", "reglages", "langue", "langues", "reseau",
     "diaporamas", "annuler", "ajouter", "enregistrer", "musique",
     "dimanche", "janvier", "fevrier", "mars", "avril", "mai", "juin",
@@ -196,9 +196,7 @@ def is_noise(value):
     # Code identifiers: config keys, element ids, CSS hooks.
     if re.match(r"^[a-z0-9]+(?:_[a-z0-9]+)+$", value):
         return True
-    if re.match(r"^(?:tab|group|panel|section|btn|modal|chart|data)-[a-z0-9-]+$", value):
-        return True
-    return False
+    return bool(re.match(r"^(?:tab|group|panel|section|btn|modal|chart|data)-[a-z0-9-]+$", value))
 
 
 ATTR_BLOCKLIST = {

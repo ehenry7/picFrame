@@ -1,5 +1,7 @@
-from PIL import ExifTags
 from datetime import datetime
+
+from PIL import ExifTags
+
 
 def get_rotation_angle(image):
     try:
@@ -20,9 +22,9 @@ def get_rotation_angle(image):
     except Exception as e:
         print(f"Error reading EXIF data: {e}")
         return 0
-        
-        
-        
+
+
+
 # Sigalou change 2026-01-25: added photo capture date extraction.
 def get_photo_date(image):
     """
@@ -31,7 +33,7 @@ def get_photo_date(image):
     1. DateTimeOriginal (capture date)
     2. DateTimeDigitized (digitization date)
     3. DateTime (modification date)
-    
+
     Returns a datetime object, or None if no date is found.
     """
     try:
@@ -41,7 +43,7 @@ def get_photo_date(image):
 
         # EXIF date tags, in priority order.
         date_tags = ["DateTimeOriginal", "DateTimeDigitized", "DateTime"]
-        
+
         for tag, value in exif.items():
             decoded = ExifTags.TAGS.get(tag, tag)
             if decoded in date_tags:
@@ -52,7 +54,7 @@ def get_photo_date(image):
                 except ValueError:
                     # If the format differs, continue with the next tag.
                     continue
-        
+
         return None
     except Exception as e:
         print(f"Error reading the EXIF date: {e}")
@@ -61,11 +63,11 @@ def get_photo_date(image):
 def get_photo_date_formatted(image, format="%d/%m/%Y"):
     """
     Get the formatted capture date.
-    
+
     Args:
         image: Image PIL
         format: Output format (default: DD/MM/YYYY)
-    
+
     Returns the formatted string, or None.
     """
     photo_date = get_photo_date(image)

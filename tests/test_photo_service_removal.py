@@ -1,23 +1,22 @@
 import ast
 import gettext
-from html.parser import HTMLParser
 import json
-from pathlib import Path
 import re
 import tempfile
 import unittest
+from html.parser import HTMLParser
+from pathlib import Path
 from unittest.mock import Mock, patch
 
+import piexif
 from flask import Flask, jsonify, request
 from jinja2 import Environment, FileSystemLoader
+from PIL import Image
 from werkzeug.test import Client
 from werkzeug.wrappers import Response
 
 from utils import config_manager
 from utils.image_filters import _get_content_bbox
-from PIL import Image
-import piexif
-
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -141,10 +140,10 @@ class PhotoServiceRemovalTests(unittest.TestCase):
             favorite_photos=[media], slideshow_running=False, pending_photos=[],
             available_timezones=["Europe/Paris", "Asia/Jerusalem"], frame_styles=[])
         # Inline scripts contain preserved on-disk identifiers, not visible labels.
-        visible_text = re.sub(r"<script\b[^>]*>.*?</script>", "", rendered, flags=re.S)
+        visible_text = re.sub(r"<script\b[^>]*>.*?</script>", "", rendered, flags=re.DOTALL)
         visible = VisibleText()
         visible.feed(visible_text)
-        self.assertFalse(re.search("immich", " ".join(visible.text), re.I))
+        self.assertFalse(re.search("immich", " ".join(visible.text), re.IGNORECASE))
 
     def test_source_playlist_title_is_generic_and_photo_paths_stay_unchanged(self):
         tree = ast.parse((ROOT / "app.py").read_text(encoding="utf-8"))

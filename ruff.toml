@@ -1,0 +1,29 @@
+# Lint configuration. Run with:  python -m ruff check .
+#
+# Scope: bug-class rules plus import hygiene and whitespace. The project's
+# legacy formatting (one-line `if` bodies, imports after the logging setup,
+# deliberate module-level state) is intentionally not enforced here — a
+# separate `ruff format` pass would be the way to normalise that.
+
+line-length = 120
+target-version = "py311"
+
+extend-exclude = ["venv", "static", "models", "secrets", ".worktrees"]
+
+[lint]
+select = [
+    "F",     # pyflakes: undefined names, unused imports/variables
+    "E9",    # syntax and I/O errors
+    "I",     # import sorting
+    "W291",  # trailing whitespace
+    "W292",  # missing newline at end of file
+    "W293",  # whitespace on blank lines
+]
+
+# Rules reviewed and deliberately not enforced:
+#   E402             imports after the logging setup at the top of the entry points
+#   E701             one-line `if x: y` statements, used pervasively
+#   PLW0602/PLW0603  module-level state is this app's coordination mechanism
+#   BLE001           broad `except Exception` around I/O, subprocess and pygame
+#   DTZ003           local-time arithmetic is correct for a wall-mounted frame
+#   S110/S102        security rules that do not apply to a local kiosk app

@@ -1,19 +1,19 @@
-import tempfile
-import unittest
 import ast
 import logging
+import tempfile
+import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from flask import Flask, request, jsonify, url_for
+from flask import Flask, jsonify, request, url_for
 from PIL import Image
 from werkzeug.test import Client
 from werkzeug.wrappers import Response
 
-from utils import photo_edits, metadata_utils
+from utils import metadata_utils, photo_edits
 from utils.image_filters import apply_filter_to_image
-from utils.photo_edit_routes import register_photo_edit_routes
 from utils.path_utils import to_static_url_path
+from utils.photo_edit_routes import register_photo_edit_routes
 
 
 class PhotoEditsTests(unittest.TestCase):
@@ -43,7 +43,7 @@ class PhotoEditsTests(unittest.TestCase):
             "request": request, "jsonify": jsonify, "url_for": url_for,
             "PREPARED_DIR": self.prepared, "apply_filter_to_image": apply_filter_to_image,
             "load_filter_states": lambda: dict(self.filter_states), "save_filter_states": save_states,
-            "load_text_states": lambda: {},
+            "load_text_states": dict,
             "logger": logging.getLogger(__name__),
             "to_static_url_path": to_static_url_path,
         }

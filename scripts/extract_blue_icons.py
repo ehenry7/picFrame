@@ -164,7 +164,7 @@ def main():
 
     cut = {}
     for action, box, side in zip(ORDER, boxes, sides):
-        target = max(1, int(round(TARGET * side / pause_side)))
+        target = max(1, round(TARGET * side / pause_side))
         button = cut_out(image, mask, box, target)
         button.save(OUT / f"control_{action}.png")
         cut[action] = button

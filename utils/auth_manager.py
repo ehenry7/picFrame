@@ -1,6 +1,8 @@
 import json
 import subprocess
+
 from werkzeug.security import generate_password_hash
+
 from platform_utils import IS_RASPBERRY_PI, get_credentials_path
 
 CREDENTIALS_PATH = get_credentials_path()

@@ -3,9 +3,9 @@
 import json
 import math
 import os
-from pathlib import Path
 import threading
 from datetime import datetime
+from pathlib import Path
 
 EDIT_FILE = Path(__file__).resolve().parent.parent / "config" / "photo_edits.json"
 EDIT_LOCK = threading.RLock()
@@ -58,8 +58,7 @@ def filter_strength(path):
 def location_override(path):
     stem = Path(path).stem
     for suffix in ("_polaroid", "_postcard"):
-        if stem.endswith(suffix):
-            stem = stem[:-len(suffix)]
+        stem = stem.removesuffix(suffix)
     key = f"{Path(path).parent.name}/{stem}.jpg"
     return load_edits().get(key, {}).get("location")
 
@@ -68,8 +67,7 @@ def date_override(path):
     """Return the manually overridden capture date (ISO string) or None."""
     stem = Path(path).stem
     for suffix in ("_polaroid", "_postcard"):
-        if stem.endswith(suffix):
-            stem = stem[:-len(suffix)]
+        stem = stem.removesuffix(suffix)
     key = f"{Path(path).parent.name}/{stem}.jpg"
     return load_edits().get(key, {}).get("date")
 

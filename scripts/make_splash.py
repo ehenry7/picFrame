@@ -32,7 +32,7 @@ def local_ip() -> str:
         import subprocess
 
         output = subprocess.run(['ip', '-4', '-o', 'addr', 'show', 'wlan0'],
-                                capture_output=True, text=True, timeout=3).stdout
+                                capture_output=True, text=True, timeout=3, check=False).stdout
         for token in output.split():
             if token.count('.') == 3 and '/' in token:
                 return token.split('/')[0]

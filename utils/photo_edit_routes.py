@@ -5,7 +5,11 @@ from pathlib import Path
 from flask import jsonify, request, send_file
 
 from utils.auth import login_required
-from utils.metadata_utils import get_photo_metadata, format_preview_location, _preview_country_codes
+from utils.metadata_utils import (
+    _preview_country_codes,
+    format_preview_location,
+    get_photo_metadata,
+)
 from utils.photo_edits import load_edits, update_edit, validate_date
 
 

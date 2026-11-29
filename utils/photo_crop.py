@@ -6,7 +6,7 @@ import os
 import threading
 from pathlib import Path
 
-from PIL import Image, ImageOps, ImageFilter
+from PIL import Image, ImageFilter, ImageOps
 
 from utils.photo_import import PHOTO_EXTENSIONS
 

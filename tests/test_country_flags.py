@@ -22,7 +22,6 @@ from PIL import Image
 
 from utils.country_flags import CountryFlagCache
 
-
 ROOT = Path(__file__).resolve().parents[1]
 
 

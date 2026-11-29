@@ -1,10 +1,9 @@
 import os
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
-
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 HELPERS = (
@@ -32,11 +31,13 @@ class ScriptsLayoutTests(unittest.TestCase):
                         [sys.executable, str(ROOT / "scripts" / name)],
                         cwd=directory, env={**os.environ, "PYTHONIOENCODING": "utf-8"},
                         capture_output=True, text=True, encoding="utf-8", timeout=30,
+                        check=False,
                     )
                     self.assertEqual(result.returncode, 0, result.stderr)
             result = subprocess.run(
                 [sys.executable, str(ROOT / "scripts" / "add_photos.py"), "--help"],
                 cwd=directory, capture_output=True, text=True, timeout=30,
+                check=False,
             )
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn("folder", result.stdout)

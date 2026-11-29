@@ -2,7 +2,7 @@ import unittest
 from unittest.mock import patch
 
 from utils import config_manager
-from utils.app_mode import get_app_mode, VALID_APP_MODES, DEFAULT_APP_MODE
+from utils.app_mode import DEFAULT_APP_MODE, VALID_APP_MODES, get_app_mode
 
 
 class AppConfigDefaultsTests(unittest.TestCase):
