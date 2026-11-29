@@ -151,7 +151,7 @@ def load_country_codes():
                 # Reverse mapping: country name → ISO code (e.g. "France" → "fr").
                 _country_codes_cache = {name.lower(): iso for iso, name in codes.items()}
         except FileNotFoundError:
-            logger.info(f"⚠️  country_codes.json manquant dans config/")
+            logger.info(f"⚠️  country_codes.json missing from config/")
             _country_codes_cache = {}
         except Exception as e:
             logger.info(f"❌ Error loading country_codes.json: {e}")
@@ -440,7 +440,7 @@ def perform_transition(screen, old_image_surface, new_image_path, duration, scre
         new_pil_image = (prepared_image if prepared_image is not None
                          else read_slideshow_photo(new_image_path, screen_width, screen_height))
     except (FileNotFoundError, Image.UnidentifiedImageError) as e:
-        logger.info(f"[Transition] ERREUR: Impossible de charger l'image '{new_image_path}': {e}")
+        logger.info(f"[Transition] ERROR: Unable to load image '{new_image_path}': {e}")
         return None # Return None to indicate failure.
     transition_image = initial_image if initial_image is not None else new_pil_image
     new_surface_scaled = pygame.image.fromstring(
@@ -953,7 +953,7 @@ def build_playlist(media_list, config, favorites):
         if normalized_relative_path in favorites:
             for _ in range(favorite_boost): playlist.append(media_path)
 
-        # --- Boost d'anniversaire ---
+        # --- Anniversary boost ---
         if anniversary_boost_enabled:
             photo_metadata = get_photo_metadata(media_path)
             if photo_metadata:
@@ -991,7 +991,7 @@ def set_gpio_output(pin, state):
 
     Args:
         pin (int): The GPIO pin number (BCM numbering).
-        state (bool): True pour HIGH (3.3V), False pour LOW (0V).
+        state (bool): True for HIGH (3.3V), False for LOW (0V).
 
     Returns:
         None
@@ -1264,7 +1264,7 @@ def draw_overlay(screen, screen_width, screen_height, config, main_font, photo_m
             try:
                 # Use a slightly smaller font for the error message.
                 font_path = config.get("clock_font_path", get_default_font_path())
-                font_size = int(main_font.get_height() * 0.8) # 80% de la taille de la police principale
+                font_size = int(main_font.get_height() * 0.8) # 80% of the main font size
                 font_to_use = load_font(font_path, font_size)
             except Exception as e:
                 logger.info(f"[Display] Error loading font for tide message: {e}")
@@ -1511,10 +1511,10 @@ def display_title_slide(screen, screen_width, screen_height, title, duration, co
                         new_height = image_to_rotate.height + tack_img.height // 2
                         composite_canvas = Image.new('RGBA', (image_to_rotate.width, new_height), (0, 0, 0, 0))
                         
-                        # Coller la photo sur la toile, en laissant de l'espace en haut
+                        # Paste the photo onto the canvas, leaving space at the top
                         composite_canvas.paste(image_to_rotate, (0, tack_img.height // 2))
                         
-                        # Coller la punaise en haut au centre
+                        # Paste the pin at the top center
                         tack_x = (composite_canvas.width - tack_img.width) // 2
                         composite_canvas.paste(tack_img, (tack_x, 0), tack_img)
                         
@@ -1547,7 +1547,7 @@ def display_title_slide(screen, screen_width, screen_height, title, duration, co
                 rect = surface.get_rect(center=(pos_x, pos_y))
                 temp_surface.blit(surface, rect)
 
-    # --- Titre de la playlist ---
+    # --- Playlist title ---
     text_color = parse_color(config.get("clock_color", "#FFFFFF"))
     outline_color = parse_color(config.get("clock_outline_color", "#000000"))
 
@@ -1612,7 +1612,7 @@ def display_photo_with_pan_zoom(screen, pil_image, screen_width, screen_height, 
     try:
         pan_zoom_enabled = config.get("pan_zoom_enabled", False)
         display_duration = config.get("display_duration", 10)
-        logger.info(f"⏳ Pause de {display_duration} secondes.") # Debug print
+        logger.info(f"⏳ Pausing for {display_duration} seconds.") # Debug print
         
         if not pan_zoom_enabled: # If pan/zoom is disabled, just show static image
             # Static display: blit once, then wait for the duration.
@@ -1700,13 +1700,13 @@ def display_photo_with_pan_zoom(screen, pil_image, screen_width, screen_height, 
 
                 # Pause handling.
                 if paused:
-                    config = load_config() # Recharger pendant la pause de l'animation
+                    config = load_config() # Reload during the animation pause
                     overlay_updated = float("-inf")
 
                     pygame.display.flip()
                     time.sleep(0.1)
                     start_animation_time += 0.1 # Offset the time to avoid skipping the animation.
-                    continue # On recommence la boucle sans avancer l'image
+                    continue # Restart the loop without advancing the image
 
                 pygame.display.flip()
                 clock.tick(60) # Limit frame rate to 60 FPS for smoother animation
@@ -1947,7 +1947,7 @@ def start_slideshow():
       
         
         time.sleep(0.5)
-        logger.debug(f"📸 Attente de 0.5s pour stabilisation ")
+        logger.debug(f"📸 Waiting 0.5s for stabilization ")
         logger.info("[startup] stabilization wait done at %.1fs", time.monotonic() - _t0)
         
         # ✅ NEW: Initialize only the display and font modules to save CPU (avoid initializing the mixer).
@@ -2067,9 +2067,9 @@ def start_slideshow():
 
         # --- Register signal handlers ---
         if all(hasattr(signal, name) for name in ("SIGUSR1", "SIGUSR2", "SIGTSTP")):
-            signal.signal(signal.SIGUSR1, signal_handler_next)      # Pour "suivant"
+            signal.signal(signal.SIGUSR1, signal_handler_next)      # For "next"
             signal.signal(signal.SIGUSR2, signal_handler_previous) # For "previous".
-            signal.signal(signal.SIGTSTP, signal_handler_pause_toggle) # Pour "pause/reprendre"
+            signal.signal(signal.SIGTSTP, signal_handler_pause_toggle) # For "pause/resume"
         logger.debug(f"📸 Signal handlers registered.")
 
         # Initialize the status file.
@@ -2116,7 +2116,7 @@ def start_slideshow():
         # --- Check for and load a custom playlist (once) ---
         custom_playlist = None
         playlist_name = None
-        is_custom_run = False # Drapeau pour indiquer un cycle de playlist unique
+        is_custom_run = False # Flag to indicate a single playlist cycle
         if os.path.exists(CUSTOM_PLAYLIST_FILE):
             try:
                 with open(CUSTOM_PLAYLIST_FILE, 'r') as f:
@@ -2138,7 +2138,7 @@ def start_slideshow():
                     play_background_music(_current_background_music)
 
                 logger.info(f"📸 Custom playlist '{playlist_name or 'Untitled'}' loaded with {len(custom_playlist)} photos.")
-                is_custom_run = True # On active le drapeau pour le premier passage
+                is_custom_run = True # Enable the flag for the first pass
                 update_status_file({"is_custom": True})
                 os.remove(CUSTOM_PLAYLIST_FILE) # Remove it to prevent reuse on the next startup.
             except Exception as e:
@@ -2279,7 +2279,7 @@ def start_slideshow():
 
                 # Display the QR code.
                 if qr_surface:
-                    current_y += qr_spacing - line_spacing # Ajuster l'espacement avant le QR
+                    current_y += qr_spacing - line_spacing # Adjust spacing before the QR code
                     qr_title_text = _("Scan to configure")
                     qr_title_surface = small_font.render(qr_title_text, True, text_color)
                     qr_title_rect = qr_title_surface.get_rect(centerx=SCREEN_WIDTH // 2, top=current_y)
@@ -2305,7 +2305,7 @@ def start_slideshow():
                 next_photo_requested = False
                 previous_photo_requested = False
 
-                logger.info(f"🖼️ Affichage de la photo: {photo_path}")
+                logger.info(f"🖼️ Displaying photo: {photo_path}")
                 _cycle_state['last'] = photo_path
                 _cycle_state.setdefault('recent', []).append(photo_path)
                 _cycle_state['recent'] = _cycle_state['recent'][-8:]
@@ -2371,9 +2371,9 @@ def start_slideshow():
                         
                     # Show the resume banner after video playback (with a supported Unicode refresh symbol).
                     if main_font_loaded:
-                        draw_loading_banner(screen, "↻ Reprise du diaporama...", SCREEN_WIDTH, SCREEN_HEIGHT, main_font_loaded)
+                        draw_loading_banner(screen, "↻ Resuming slideshow...", SCREEN_WIDTH, SCREEN_HEIGHT, main_font_loaded)
                         time.sleep(0.5)
-                else: # C'est une image
+                else: # It is an image
                     current_pil_image = None # Initialize to None to ensure it's always defined
                     pan_zoom_plan = None
                     try:
@@ -2431,7 +2431,7 @@ def start_slideshow():
                 _current_background_music = None
                 is_custom_run = False # The next while-loop iteration will build the default playlist.
                 update_status_file({"is_custom": False})
-                playlist = [] # Vider la playlist pour forcer la reconstruction.
+                playlist = [] # Clear the playlist to force a rebuild.
     except KeyboardInterrupt:
         logger.info("Slideshow stopped manually.")
     except Exception as e:

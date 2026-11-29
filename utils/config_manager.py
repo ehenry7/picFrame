@@ -24,7 +24,7 @@ def create_default_config():
         "video_audio_enabled": False,
         "video_audio_output": "auto",
         "video_audio_volume": 100,
-        "display_sources": ["usb", "smartphone", "invit\u00e9s"],
+        "display_sources": ["usb", "smartphone", "guests"],
         "show_clock": True,
         "clock_format": "%H:%M",
         "clock_color": "#FFFFFF",

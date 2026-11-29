@@ -103,7 +103,7 @@ def yield_and_log(msg_type: str, message: str, stage=None, percent=None, extra=N
     Build a dictionary to yield and send the corresponding log entry.
     
     Args:
-        msg_type: Type de message ("progress", "info", "warning", "error", "done", "stats")
+        msg_type: Message type ("progress", "info", "warning", "error", "done", "stats")
         message: The message to display.
         stage: Optional stage (e.g. "CLEANING", "PREPARING_PHOTO").
         percent: Optional progress percentage.
@@ -398,7 +398,7 @@ def prepare_all_photos_with_progress(screen_width=None, screen_height=None, sour
     if basenames_to_delete:
         yield yield_and_log(
             "progress",
-            f"Suppression de {len(basenames_to_delete)} médias obsolètes...",
+            f"Deleting {len(basenames_to_delete)} obsolete media files...",
             stage="CLEANING",
             percent=25
         )

@@ -12,7 +12,7 @@ def get_wifi_status():
     
     # Avoid calling nmcli if wlan0 does not exist.
     if not os.path.exists("/sys/class/net/wlan0"):
-        status["ssid"] = "N/A (Pas de Wi-Fi)"
+        status["ssid"] = "N/A (No Wi-Fi)"
         return status
 
     try:
@@ -25,7 +25,7 @@ def get_wifi_status():
         conn_line = lines[1]
         ip_line = lines[2]
 
-        if '100 (connecté)' in state_line or 'connected' in state_line:
+        if '100 (' in state_line or 'connected' in state_line:
             status["is_connected"] = True
             # Extract the SSID.
             ssid_match = re.search(r'GENERAL.CONNECTION:(.*)', conn_line)

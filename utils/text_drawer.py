@@ -5,13 +5,13 @@ def draw_text_with_outline(screen, text, font, text_color, outline_color, pos, a
     Draw text on a Pygame surface with an outline for improved readability.
 
     Args:
-        screen (pygame.Surface): La surface sur laquelle dessiner.
+        screen (pygame.Surface): The surface to draw on.
         text (str): The text to display.
         font (pygame.font.Font): The font to use.
-        text_color (tuple): La couleur du texte (R, G, B).
-        outline_color (tuple): La couleur du contour (R, G, B).
-        pos (tuple): La position (x, y) du texte.
-        anchor (str): Le point d'ancrage pour la position ('center', 'topleft', etc.).
+        text_color (tuple): The text color (R, G, B).
+        outline_color (tuple): The outline color (R, G, B).
+        pos (tuple): The text position (x, y).
+        anchor (str): The anchor point for the position ('center', 'topleft', etc.).
     """
     # Render the surfaces once.
     text_surface = font.render(text, True, text_color)

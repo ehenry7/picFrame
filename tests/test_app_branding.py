@@ -1,11 +1,9 @@
-import gettext
 from pathlib import Path
 import unittest
 import xml.etree.ElementTree as ET
 
 from flask import Flask
 from jinja2 import Environment
-import polib
 from werkzeug.test import Client
 from werkzeug.wrappers import Response
 
@@ -32,18 +30,10 @@ class AppBrandingTests(unittest.TestCase):
         self.assertEqual(response.mimetype, "image/svg+xml")
         response.close()
 
-    def test_translations_use_the_new_brand(self):
-        for locale in ("en",):
-            folder = ROOT / "translations" / locale / "LC_MESSAGES"
-            catalog = polib.pofile(str(folder / "messages.po"))
-            translator = gettext.translation("messages", ROOT / "translations", [locale])
-            branded = [entry for entry in catalog if not entry.obsolete
-                       and "PictureFrame" in entry.msgid]
-            self.assertGreaterEqual(len(branded), 2)
-            for entry in branded:
-                translated = translator.gettext(entry.msgid)
-                self.assertIn("PictureFrame", translated)
-                self.assertNotIn("Pimmich", translated)
+    def test_no_translation_catalogs_remain(self):
+        self.assertEqual(list((ROOT / "translations").rglob("*.po")), [])
+        self.assertEqual(list((ROOT / "translations").rglob("*.mo")), [])
+        self.assertEqual(list((ROOT / "translations").rglob("*.pot")), [])
 
     def test_runtime_uses_new_identifiers_and_preserves_photo_metadata(self):
         app_source = (ROOT / "app.py").read_text(encoding="utf-8")

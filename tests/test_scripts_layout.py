@@ -8,9 +8,8 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 HELPERS = (
-    "add_photos.py", "reset_admin_password.py", "_extract.py", "check_eng.py",
-    "check_hardcoded.py", "check_js.py", "check_pot.py", "check_translations.py",
-    "test_babel.py", "verify_he.py", "enable_auto_frame_start.sh",
+    "add_photos.py", "reset_admin_password.py", "_extract.py",
+    "check_hardcoded.py", "enable_auto_frame_start.sh",
     "disable_auto_frame_start.sh",
 )
 
@@ -25,8 +24,7 @@ class ScriptsLayoutTests(unittest.TestCase):
             self.assertTrue((ROOT / name).is_file(), name)
 
     def test_read_only_helpers_run_outside_project_directory(self):
-        helpers = ("check_eng.py", "check_hardcoded.py", "check_js.py",
-                   "check_pot.py", "check_translations.py", "test_babel.py", "verify_he.py")
+        helpers = ("check_hardcoded.py",)
         with tempfile.TemporaryDirectory() as directory:
             for name in helpers:
                 with self.subTest(script=name):

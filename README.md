@@ -121,8 +121,7 @@ Changing the configured font path tries the new font; restart to retry a repaire
 ### Switch between frame mode and the desktop
 
 Maintenance and developer helpers live in `scripts/`, including `add_photos.py`,
-`reset_admin_password.py`, `check_*.py`, `verify_he.py`, `test_babel.py`, and
-`_extract.py`. Run them as `python scripts/<name>.py` from the project root.
+`reset_admin_password.py`, `check_*.py`, and `_extract.py`. Run them as `python scripts/<name>.py` from the project root.
 They locate project resources relative to their file, so they also work when
 invoked by absolute path from another directory. `_extract.py` writes its
 temporary `_untranslated.json` beside itself in `scripts/`.

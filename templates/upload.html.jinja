@@ -38,7 +38,7 @@
       const messages = document.querySelectorAll('.flash-message');
       messages.forEach(msg => {
         msg.classList.add('opacity-0');
-        setTimeout(() => msg.remove(), 700); // attendre que l'effet se termine
+        setTimeout(() => msg.remove(), 700); // wait for the effect to finish
       });
     }, 4000);
   </script>
@@ -49,7 +49,7 @@
     <div class="w-11/12 max-w-lg p-6 md:p-8 bg-white bg-opacity-90 backdrop-blur-md rounded-2xl shadow-xl">
       <img src="{{ url_for('static', filename='pictureframe_logo.svg') }}" alt="Logo PictureFrame" class="w-40 mx-auto mb-8">
       <h2 class="text-center text-2xl font-semibold mb-4">{{ _('Send photos to the photoframe') }}</h2>
-      <p class="text-center text-gray-600 mb-6">{{ _('Les photos seront soumises à validation avant d\'être affichées.')
+      <p class="text-center text-gray-600 mb-6">{{ _('Photos will be submitted for validation before being displayed.')
         }}</p>
 
       <form method="POST" action="{{ url_for('handle_upload') }}" enctype="multipart/form-data">

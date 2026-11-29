@@ -13,7 +13,7 @@ class CreditsRemovalTests(unittest.TestCase):
         Environment(extensions=["jinja2.ext.i18n"]).parse(source)
         for token in ("github.com/gotenash", "github.com/Sigalou", "gadgetaulab.fr",
                       "gotenash.jpg", "sigalou.png", "logo_gadgeto.png",
-                      'class="credits"', '_("Crédits")'):
+                      'class="credits"', '_("Credits")'):
             self.assertNotIn(token, source)
         self.assertIn("pictureframe_logo.svg", source)
         self.assertIn('id="live-preview-container"', source)

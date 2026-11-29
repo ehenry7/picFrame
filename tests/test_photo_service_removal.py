@@ -10,7 +10,6 @@ from unittest.mock import Mock, patch
 
 from flask import Flask, jsonify, request
 from jinja2 import Environment, FileSystemLoader
-import polib
 from werkzeug.test import Client
 from werkzeug.wrappers import Response
 
@@ -100,7 +99,7 @@ class PhotoServiceRemovalTests(unittest.TestCase):
                 self.assertEqual(photo.read_bytes(), b"existing photo")
         defaults = config_manager.create_default_config()
         self.assertTrue(retired.keys().isdisjoint(defaults))
-        self.assertEqual(defaults["display_sources"], ["usb", "smartphone", "invités"])
+        self.assertEqual(defaults["display_sources"], ["usb", "smartphone", "guests"])
 
     def test_legacy_sources_render_with_generic_labels_and_keep_selected_paths(self):
         sources = ["immich", "ImmichPhotos", "usb", "smartphone"]
@@ -122,33 +121,30 @@ class PhotoServiceRemovalTests(unittest.TestCase):
         self.assertIn('value="ImmichPhotos" checked', rendered)
         self.assertIn('button.dataset.sourceLabel', template)
 
-    def test_entire_settings_page_has_no_visible_brand_in_any_language(self):
+    def test_entire_settings_page_has_no_visible_brand(self):
         media = {"path": "immich/photo.jpg", "type": "image", "is_favorite": True,
                  "has_polaroid": False, "has_postcard": False, "active_filter": "none",
                  "text": "", "polaroid_text": "", "metadata_text": "", "location_text": ""}
-        for language in ("en",):
-            with self.subTest(language=language):
-                translations = gettext.translation("messages", str(ROOT / "translations"),
-                                                   languages=[language])
-                environment = Environment(loader=FileSystemLoader(str(ROOT / "templates")),
-                                          extensions=["jinja2.ext.i18n"], autoescape=True)
-                environment.install_gettext_translations(translations, newstyle=True)
-                environment.globals.update(
-                    get_locale=lambda: language, get_flashed_messages=lambda **kwargs: [],
-                    url_for=lambda endpoint, **kwargs: "/" + endpoint,
-                )
-                config = config_manager.create_default_config()
-                config["display_sources"] = ["immich", "usb"]
-                rendered = environment.get_template("configure.html.jinja").render(
-                    config=config, prepared_photos_by_source={"immich": [media]},
-                    source_labels=self.source_labels(translations.gettext)(config["display_sources"]),
-                    favorite_photos=[media], slideshow_running=False, pending_photos=[],
-                    available_timezones=["Europe/Paris", "Asia/Jerusalem"])
-                # Inline scripts contain preserved on-disk identifiers, not visible labels.
-                visible_text = re.sub(r"<script\b[^>]*>.*?</script>", "", rendered, flags=re.S)
-                visible = VisibleText()
-                visible.feed(visible_text)
-                self.assertFalse(re.search("immich", " ".join(visible.text), re.I))
+        translations = gettext.NullTranslations()
+        environment = Environment(loader=FileSystemLoader(str(ROOT / "templates")),
+                                  extensions=["jinja2.ext.i18n"], autoescape=True)
+        environment.install_gettext_translations(translations, newstyle=True)
+        environment.globals.update(
+            get_locale=lambda: "en", get_flashed_messages=lambda **kwargs: [],
+            url_for=lambda endpoint, **kwargs: "/" + endpoint,
+        )
+        config = config_manager.create_default_config()
+        config["display_sources"] = ["immich", "usb"]
+        rendered = environment.get_template("configure.html.jinja").render(
+            config=config, prepared_photos_by_source={"immich": [media]},
+            source_labels=self.source_labels(translations.gettext)(config["display_sources"]),
+            favorite_photos=[media], slideshow_running=False, pending_photos=[],
+            available_timezones=["Europe/Paris", "Asia/Jerusalem"], frame_styles=[])
+        # Inline scripts contain preserved on-disk identifiers, not visible labels.
+        visible_text = re.sub(r"<script\b[^>]*>.*?</script>", "", rendered, flags=re.S)
+        visible = VisibleText()
+        visible.feed(visible_text)
+        self.assertFalse(re.search("immich", " ".join(visible.text), re.I))
 
     def test_source_playlist_title_is_generic_and_photo_paths_stay_unchanged(self):
         tree = ast.parse((ROOT / "app.py").read_text(encoding="utf-8"))
@@ -180,16 +176,10 @@ class PhotoServiceRemovalTests(unittest.TestCase):
             self.assertEqual(json.loads(playlist.read_text(encoding="utf-8")),
                              {"name": "Source: Imported photos", "photos": ["immich/photo.jpg"]})
 
-    def test_catalogs_and_compiled_messages_have_no_service_brand(self):
-        for path in [ROOT / "translations" / "messages.pot",
-                     *ROOT.glob("translations/*/LC_MESSAGES/messages.po")]:
-            with self.subTest(path=path):
-                self.assertNotRegex(path.read_text(encoding="utf-8").lower(), "immich")
-                if path.suffix == ".po":
-                    compiled = polib.mofile(str(path.with_suffix(".mo")))
-                    self.assertTrue(compiled.find("Imported photos").msgstr)
-                    for entry in compiled:
-                        self.assertIsNone(re.search("immich", entry.msgid + entry.msgstr, re.I))
+    def test_no_translation_catalogs_remain(self):
+        self.assertEqual(list(ROOT.glob("translations/*/LC_MESSAGES/messages.po")), [])
+        self.assertEqual(list(ROOT.glob("translations/*/LC_MESSAGES/messages.mo")), [])
+        self.assertEqual(list(ROOT.glob("translations/*.pot")), [])
 
     def test_new_and_legacy_bbox_metadata_remain_readable(self):
         for prefix in ("pictureframe_bbox:", "pimmich_bbox:"):

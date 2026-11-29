@@ -31,3 +31,6 @@ AGENTS.md.bak-*
 
 # Dependency-check stamp
 .deps_ok
+
+# Generated UI string review output
+ui_strings_review.csv

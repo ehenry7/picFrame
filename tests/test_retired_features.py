@@ -5,7 +5,6 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-import polib
 from utils import config_manager
 
 
@@ -25,7 +24,7 @@ class RetiredFeaturesTests(unittest.TestCase):
         paths += [path for path in (ROOT / "utils").glob("*.py")
                   if path.name != "config_manager.py"]
         retired = re.compile(
-            r"telegram|porcupine|picovoice|vosk|\bvoice_control|\bcontrôle vocal|"
+            r"telegram|porcupine|picovoice|vosk|\bvoice_control|"
             r"\bvoice control|samba|\bsmbclient|\bsmbprotocol|cifs-utils|"
             r"immich-sync|immich_update_worker|immich_update_status|"
             r"update_script\.sh|update\.html\.jinja|/api/update_app|update-app-btn",
@@ -38,17 +37,6 @@ class RetiredFeaturesTests(unittest.TestCase):
                          "utils/import_samba.py", "utils/telegram_bot.py",
                          "update_script.sh", "templates/update.html.jinja"):
             self.assertFalse((ROOT / filename).exists(), filename)
-
-    def test_catalogs_do_not_keep_retired_feature_strings(self):
-        for path in [ROOT / "translations" / "messages.pot",
-                     *ROOT.glob("translations/*/LC_MESSAGES/messages.po")]:
-            for entry in polib.pofile(str(path)):
-                with self.subTest(catalog=path, msgid=entry.msgid):
-                    self.assertIsNone(re.search(
-                        r"telegram|porcupine|picovoice|vosk|\bvocal|\bvoice|samba|\bsmb",
-                        entry.msgid, re.I))
-                    if entry.obsolete:
-                        self.assertIsNone(re.search(r"mise[s]? à jour|update", entry.msgid, re.I))
 
     def test_legacy_telegram_settings_are_discarded_not_guest_uploads(self):
         settings = {"telegram_bot_token": "placeholder", "telegram_bot_enabled": True,

@@ -144,7 +144,7 @@ def get_display_output_name():
 def send_smart_plug_command(url):
     """Send an HTTP command to the smart plug."""
     if not url:
-        return False, "Pas d'URL"
+        return False, "No URL"
     
     try:
         logger.info(f"Sending smart plug command: {url}")
@@ -216,8 +216,8 @@ def set_software_display_power(on=True):
     output = get_display_output_name()
     
     if not output:
-        logger.warning("🖥😒 Pas de HDMI.")
-        return False, "Pas de HDMI"
+        logger.warning("🖥😒 No HDMI.")
+        return False, "No HDMI"
     
     state = "on" if on else "off"
     

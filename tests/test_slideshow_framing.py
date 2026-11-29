@@ -79,7 +79,7 @@ class SlideshowFramingTests(unittest.TestCase):
                                 self.screen, self.base, 64, 48, self.config, None,
                                 pan_zoom_plan=plan)
                     self.assertEqual(frames[0], transition_end)
-                    self.assertFalse(any("Erreur" in str(call)
+                    self.assertFalse(any("ERROR" in str(call)
                                          for call in self.namespace["logger"].info.call_args_list))
 
     def test_static_display_keeps_fitted_framing(self):

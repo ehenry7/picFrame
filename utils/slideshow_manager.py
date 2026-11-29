@@ -301,7 +301,7 @@ def restart_slideshow_process():
     # Display a restart message on screen.
     try:
         python_executable = sys.executable
-        message = "Redémarrage du diaporama..."
+        message = "Restarting slideshow..."
 
         # Use Popen to avoid blocking and ensure the environment is correct.
         env = os.environ.copy()

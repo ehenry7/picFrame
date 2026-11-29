@@ -8,7 +8,7 @@ if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(errors="replace")
 
 def protect_placeholders(text):
-    """Remplace les placeholders par des balises non traduisibles."""
+    """Replaces placeholders with non-translatable tags."""
     placeholders = re.findall(r'%\([a-zA-Z0-9_]+\)[a-zA-Z]|%[sdif]|%%', text)
     protected_text = text
     for i, p in enumerate(placeholders):
@@ -16,7 +16,7 @@ def protect_placeholders(text):
     return protected_text, placeholders
 
 def restore_placeholders(text, placeholders):
-    """Restaure les placeholders originaux."""
+    """Restores the original placeholders."""
     for i, p in enumerate(placeholders):
         text = re.sub(r'<span class="notranslate">\s*' + str(i) + r'\s*</span>', p, text, 1)
     return text
@@ -73,7 +73,7 @@ def translate_po_file(file_path, target_lang):
                 failed_entries.append(entry.msgid)
                 print(f"  ❌ Unable to translate entry: '{entry.msgid}'. Error: {e}")
 
-        print(f"Sauvegarde du fichier traduit dans {file_path}...")
+        print(f"Saving translated file to {file_path}...")
         po.save()
         print("✅ Translation complete.")
         if failed_entries:
@@ -87,8 +87,8 @@ def translate_po_file(file_path, target_lang):
 
 if __name__ == "__main__":
     if len(sys.argv) != 3:
-        print("Usage: python utils/translate_po.py <chemin_vers_le_fichier_po> <code_langue_cible>")
-        print("Exemple: python utils/translate_po.py translations/es/LC_MESSAGES/messages.po es")
+        print("Usage: python utils/translate_po.py <path_to_po_file> <target_language_code>")
+        print("Example: python utils/translate_po.py translations/es/LC_MESSAGES/messages.po es")
         sys.exit(1)
         
     po_file_path = sys.argv[1]

@@ -70,7 +70,7 @@ def format_photo_metadata(metadata, config, translate):
                 now = datetime.now()
                 years = now.year - date.year
                 if (date.month, date.day) == (now.month, now.day) and years > 0:
-                    message = "(Anniversaire) Il y a %(num)d an" if years == 1 else "(Anniversaire) Il y a %(num)d ans"
+                    message = "(Anniversary) %(num)d year ago" if years == 1 else "(Anniversary) %(num)d years ago"
                     elements.append(translate(message) % {"num": years})
     if config.get("show_photo_location", False):
         city, country = metadata.get("city") or "", metadata.get("country") or ""
@@ -125,7 +125,7 @@ def get_photo_metadata(photo_path):
 def _get_photo_metadata(photo_path):
     """
     Retrieve a photo's metadata from the cache.
-    Retourne un dictionnaire avec : date_taken, city, country, location, latitude, longitude
+    Returns a dictionary with: date_taken, city, country, location, latitude, longitude
     """
     try:
         path = Path(photo_path)

@@ -282,8 +282,8 @@ def consume_slideshow_commands(process: str = "slideshow")
 
 ### 3.6 Web UI (templates/configure.html.jinja)
 
-- New "Mode d'exécution / Run mode" card in the **Affichage (Display)** tab:
-  - radio: `picture_frame` (Cadre photo) | `background_updater` (Mise à jour du fond d'écran)
+- New "Run mode" card in the **Display** tab:
+  - radio: `picture_frame` (Picture frame) | `background_updater` (Desktop background updater)
   - auxiliary fields shown only when background mode is selected: update interval
     (minutes), output format, resolution mode.
 - On save with a changed mode, JS calls `POST /api/app_mode` instead of (after) the

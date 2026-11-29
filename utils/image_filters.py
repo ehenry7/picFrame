@@ -38,14 +38,14 @@ def _get_content_bbox(image_with_exif):
         if user_comment.startswith(("pictureframe_bbox:", LEGACY_BBOX_PREFIX)):
             coords_str = user_comment.split(":")[1]
             x, y, w, h = map(int, coords_str.split(','))
-            return (x, y, x + w, y + h) # Retourne un tuple (left, top, right, bottom)
+            return (x, y, x + w, y + h) # Returns a tuple (left, top, right, bottom)
     except Exception:
-        pass # Si erreur de lecture ou format invalide, on retourne None
+        pass # If reading fails or the format is invalid, return None
     return None
 
 def _draw_rounded_rectangle(draw, xy, corner_radius, fill=None):
     """
-    Dessine un rectangle avec des coins arrondis.
+    Draws a rectangle with rounded corners.
     """
     x1, y1, x2, y2 = xy
     # Rectangle body.
@@ -99,7 +99,7 @@ def add_stamp_and_postmark(card_image):
         draw.multiline_text((stamp.width/2, stamp.height/2), date_text, font=font, fill=(0,0,0,180), anchor="mm", align="center")
 
         # Place the stamp on the postcard with a margin from its edge.
-        margin = 35 # Augmentation de la marge pour plus d'espace
+        margin = 35 # Increase the margin for more space
         position = (postcard.width - stamp.width - margin, margin) # Position at the top right.
         postcard.paste(stamp, position, stamp)
 
@@ -458,7 +458,7 @@ def apply_filter_to_image(image_path_str, filter_name, strength=None, caption=""
 def add_text_to_image(image_path_str, text):
     """
     Update the text for an image, save it, and regenerate the base image.
-    et sa version carte postale si elle existe.
+    and its postcard version if it exists.
     """
     image_path = Path(image_path_str)
     
@@ -547,7 +547,7 @@ def add_text_to_polaroid(polaroid_path_str, text):
     """
     polaroid_path = Path(polaroid_path_str)
     if not polaroid_path.exists():
-        raise FileNotFoundError(f"L'image Polaroid n'existe pas : {polaroid_path}")
+        raise FileNotFoundError(f"Polaroid image does not exist: {polaroid_path}")
 
     img = Image.open(polaroid_path)
     # Preserve EXIF metadata so it can be restored when saving.

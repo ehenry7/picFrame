@@ -139,7 +139,7 @@ LOGS_DIR = Path(__file__).resolve().parent / "logs"
 LOGS_DIR.mkdir(exist_ok=True)
 
 class StripAnsiFormatter(logging.Formatter):
-    """Formatter qui retire les codes ANSI (couleurs) des logs."""
+    """Formatter that strips ANSI codes (colors) from logs."""
     ANSI_ESCAPE = re.compile(r'\x1b\[[0-9;]*m')
     
     def format(self, record):
@@ -332,9 +332,9 @@ def inject_server_ip():
     return dict(SERVER_IP=host or get_server_ip())
 
 
-# Chemins de base
+# Base paths
 BASE_DIR = Path(__file__).resolve().parent
-# Chemins de config
+# Config paths
 VIDEO_EXTENSIONS = ('.mp4', '.mov', '.avi', '.mkv')
 PENDING_UPLOADS_DIR = BASE_DIR / "static" / "pending_uploads"
 CONFIG_PATH = 'config/config.json'
@@ -370,8 +370,8 @@ disk_usage_history = collections.deque(maxlen=60)
 
 def get_screen_resolution():
     """
-    Détecte la résolution de l'écran principal via swaymsg.
-    Retourne (width, height) ou (1920, 1080) en cas d'erreur.
+    Detects the main screen resolution via swaymsg.
+    Returns (width, height) or (1920, 1080) on error.
     """
     # Load config to get a reliable fallback resolution.
     config = load_config()
@@ -522,8 +522,8 @@ def get_photo_source_labels(sources):
 
 def get_prepared_photos_by_source():
     """
-    Récupère les médias préparés (photos et vidéos), organisés par leur source.
-    Retourne un dictionnaire où les clés sont les noms des sources et les valeurs sont des listes de dictionnaires.
+    Retrieves prepared media (photos and videos), organized by source.
+    Returns a dictionary where the keys are source names and the values are lists of dictionaries.
     Ex: {'usb': [{'path': 'usb/media.jpg', 'type': 'image', 'has_polaroid': True}, ...]}
     """
     # Load the configuration to get guest names.
@@ -707,10 +707,10 @@ def manage_pending_photo():
             pending_path.unlink()
             return jsonify({"success": True, "message": _("Previous photo")})
         except Exception as e:
-            return jsonify({"success": False, "message": f"Erreur: {e}"}), 500
+            return jsonify({"success": False, "message": f"Error: {e}"}), 500
 
     if action == 'approve':
-        # Processus d'approbation rendu plus robuste :
+        # More robust approval process:
         # 1. Copy the photo to the staging directory instead of moving it.
         # 2. Start preparation.
         # 3. If preparation succeeds, remove the photo from the pending directory.
@@ -761,9 +761,9 @@ def manage_pending_photo():
 def debug_pending():
     """Diagnostic route for viewing raw files."""
     if not PENDING_UPLOADS_DIR.exists():
-        return f"Le dossier {PENDING_UPLOADS_DIR} n'existe pas."
+        return f"The folder {PENDING_UPLOADS_DIR} does not exist."
     files = [f.name for f in PENDING_UPLOADS_DIR.iterdir()]
-    return f"Fichiers dans le dossier d'attente : {files}"
+    return f"Files in the pending folder: {files}"
 
 @app.route('/')
 def home():
@@ -856,7 +856,7 @@ def configure():
             pending_files = [f.name for f in PENDING_UPLOADS_DIR.iterdir() if f.is_file() and not f.name.startswith('.')]
             logger.info(f"🔳 {len(pending_files)} guest photo(s) awaiting approval in {PENDING_UPLOADS_DIR}: {pending_files}")
         else:
-            logger.warning(f"🔳️ Le dossier {PENDING_UPLOADS_DIR} n'existe pas encore.")
+            logger.warning(f"🔳️ The folder {PENDING_UPLOADS_DIR} does not exist yet.")
     except Exception as e:
         logger.error(f"🔳️ Error listing pending files: {e}")
 
@@ -977,12 +977,12 @@ def configure():
         # If the user forces an orientation, ensure width/height match.
         target_orientation = config.get('screen_orientation', 'landscape')
         if target_orientation == 'portrait':
-            # Si on est en portrait mais que la largeur est plus grande que la hauteur, on inverse
+            # If portrait but width is greater than height, swap them
             if config['display_width'] > config['display_height']:
                 config['display_width'], config['display_height'] = config['display_height'], config['display_width']
                 logger.info(f"Forced portrait orientation: dimensions swapped to {config['display_width']}x{config['display_height']}")
         else: # landscape
-            # Si on est en paysage mais que la hauteur est plus grande que la largeur, on inverse
+            # If landscape but height is greater than width, swap them
             if config['display_height'] > config['display_width']:
                 config['display_width'], config['display_height'] = config['display_height'], config['display_width']
                 logger.info(f"Forced landscape orientation: dimensions swapped to {config['display_width']}x{config['display_height']}")
@@ -1047,9 +1047,9 @@ def configure():
     return render_template(
         'configure.html.jinja',
         config=config,
-        prepared_photos_by_source=prepared_media_by_source, # Le template utilise ce nom de variable
+        prepared_photos_by_source=prepared_media_by_source, # The template uses this variable name
         source_labels=source_labels,
-        favorite_photos=favorite_photos, # Nouvelle variable pour l'onglet des favoris
+        favorite_photos=favorite_photos, # New variable for the favorites tab
         slideshow_running=slideshow_running,
         pending_photos=pending_photos_list,
         weather_cities=WEATHER_CITIES,
@@ -1073,7 +1073,7 @@ def import_usb():
             for update in import_usb_photos():
                 yield stream_event(update)
         except Exception as e:
-            yield stream_event({"type": "error", "message": f"Erreur critique : {str(e)}"})
+            yield stream_event({"type": "error", "message": f"Critical error: {str(e)}"})
 
     return Response(generate(), mimetype='text/event-stream', headers={"Cache-Control": "no-cache", "Connection": "keep-alive"})
 
@@ -1086,7 +1086,7 @@ def import_smartphone():
     if cancel_flag.exists(): cancel_flag.unlink()
 
     """
-    Gère l'upload de photos depuis un smartphone via un formulaire web.
+    Handles photo upload from a smartphone via a web form.
     """
     @stream_with_context
     def generate():
@@ -1174,7 +1174,7 @@ def import_smartphone():
 
         except Exception as e:
             logger.exception("[Import Smartphone] Import failed")
-            yield stream_event({"type": "error", "message": f"Erreur critique lors de l'import : {str(e)}"})
+            yield stream_event({"type": "error", "message": f"Critical error during import: {str(e)}"})
 
     return Response(generate(), mimetype='text/event-stream', headers={"Cache-Control": "no-cache", "Connection": "keep-alive"})
 
@@ -1187,8 +1187,8 @@ def prepare_photos():
     if cancel_flag.exists(): cancel_flag.unlink()
 
     """
-    Route pour lancer la préparation des photos pour une source donnée.
-    Utilise Server-Sent Events (SSE) pour streamer le progrès.
+    Route to start preparing photos for a given source.
+    Uses Server-Sent Events (SSE) to stream progress.
     """
     source = request.args.get('source')
     if not source:
@@ -1226,7 +1226,7 @@ def prepare_photos():
                 # Start preparation and send updates to the queue.
                 for update in prepare_all_photos_with_progress(screen_width, screen_height, source_type=source, description_map=final_caption_map):
                     q.put(update)
-                q.put(None) # Marqueur de fin
+                q.put(None) # End marker
             except Exception as e:
                 q.put({"type": "error", "message": f"Server error during preparation: {str(e)}"})
                 q.put(None)
@@ -1292,12 +1292,12 @@ def test_stormglass_api():
         else:
             try:
                 error_details = response.json().get('errors', {})
-                message = f"Erreur de l'API ({response.status_code}): {error_details}"
+                message = f"API error ({response.status_code}): {error_details}"
             except json.JSONDecodeError:
-                message = f"Erreur de l'API ({response.status_code})"
+                message = f"API error ({response.status_code})"
             return jsonify({"success": False, "message": message})
     except requests.exceptions.RequestException as e:
-        return jsonify({"success": False, "message": f"Erreur de connexion : {e}"})
+        return jsonify({"success": False, "message": f"Connection error: {e}"})
 
 @app.route('/api/test_smart_plug', methods=['POST'])
 @login_required
@@ -1307,7 +1307,7 @@ def test_smart_plug():
     url = data.get("url")
 
     if not url:
-        return jsonify({"success": False, "message": "L'URL est requise."})
+        return jsonify({"success": False, "message": "The URL is required."})
 
     try:
         # Use a short timeout to avoid blocking the interface.
@@ -1369,9 +1369,9 @@ def force_tide_update():
                 with open(tide_cache_path, 'w') as f: json.dump(cooldown_data, f, indent=2)
             except Exception: pass
             return jsonify({"success": False, "message": "StormGlass API quota exceeded."})
-        return jsonify({"success": False, "message": f"Erreur API ({e.response.status_code})."})
+        return jsonify({"success": False, "message": f"API error ({e.response.status_code})."})
     except Exception as e:
-        return jsonify({"success": False, "message": f"Erreur inattendue : {e}"})
+        return jsonify({"success": False, "message": f"Unexpected error: {e}"})
 
 
 
@@ -1404,7 +1404,7 @@ def schedule_worker():
                     ['swaymsg', 'output', output_name, 'mode', f'{width}x{height}'],
                     check=True,
                     timeout=10,
-                    env=os.environ  # Important pour SWAYSOCK
+                    env=os.environ  # Important for SWAYSOCK
                 )
                 time.sleep(2)  # Allow the display time to stabilize.
                 logger.info(f"📅 Resolution {width}x{height} successfully applied to {output_name}")
@@ -1527,7 +1527,7 @@ def import_usb_progress():
             prepare_all_photos()
             yield "Done. (100%)\n"
         except Exception as e:
-            yield f"Erreur : {str(e)}\n"
+            yield f"Error: {str(e)}\n"
     return Response(generate(), mimetype="text/plain")
 
 
@@ -1613,7 +1613,7 @@ def delete_photo(photo):
 def delete_source_photos(source_name):
     """Delete all prepared photos for a source, including backups."""
     if not re.match(r'^[a-zA-Z0-9_-]+$', source_name):
-        return jsonify({"success": False, "message": "Nom de source invalide."}), 400
+        return jsonify({"success": False, "message": "Invalid source name."}), 400
 
     prepared_dir = PREPARED_DIR / source_name
     backup_dir = BASE_DIR / 'static' / '.backups' / source_name
@@ -1637,7 +1637,7 @@ def delete_source_photos(source_name):
         return jsonify({"success": True, "message": "Photos deleted."}), 200
     except Exception as e:
         logger.info(f"Error deleting photos from source {source_name}: {e}")
-        return jsonify({"success": False, "message": f"Erreur serveur : {e}"}), 500
+        return jsonify({"success": False, "message": f"Server error: {e}"}), 500
 
 @app.route('/shutdown', methods=['POST'])
 @login_required
@@ -1673,7 +1673,7 @@ def system_reboot():
                 os.remove(log_file)
                 print("pictureframe.log deleted")
             except Exception as e:
-                print(f"Erreur suppression log: {e}")    
+                print(f"Error deleting log: {e}")
     
     
     
@@ -1696,7 +1696,7 @@ def trigger_reboot():
         # Reboot in the background so the HTTP response can be sent.
         import threading
         def delayed_reboot():
-            time.sleep(1)  # Attendre 1 seconde pour que la page se charge
+            time.sleep(1)  # Wait 1 second for the page to load
             from platform_utils import system_reboot
             if not system_reboot():
                 logger.error("Unable to initiate system reboot.")
@@ -1906,7 +1906,7 @@ def play_playlist():
     data = request.get_json()
     playlist_id = data.get('id')
     if not playlist_id:
-        return jsonify({"success": False, "message": "ID de playlist manquant."}), 400
+        return jsonify({"success": False, "message": "Missing playlist ID."}), 400
 
     try:
         playlists = load_playlists()
@@ -1916,13 +1916,13 @@ def play_playlist():
             return jsonify({"success": False, "message": "Playlist not found."}), 404
 
         if not target_playlist.get('photos'):
-            return jsonify({"success": False, "message": "La playlist est vide."}), 400
+            return jsonify({"success": False, "message": "The playlist is empty."}), 400
 
         # FIX: Create a JSON object with the name, photos, and music.
         playlist_data_to_save = {
             "name": target_playlist.get('name', 'Playlist'),
             "photos": target_playlist.get('photos', []),
-            "music_file": target_playlist.get('music_file') # Nouveau champ optionnel
+            "music_file": target_playlist.get('music_file') # New optional field
         }
 
         # Write the data to the temporary file that the slideshow will read.
@@ -1932,10 +1932,10 @@ def play_playlist():
         # Restart the slideshow to load the new playlist without turning off the display.
         restart_display_process_for_update()
 
-        return jsonify({"success": True, "message": f"Lancement du diaporama pour la playlist '{target_playlist.get('name')}'."})
+        return jsonify({"success": True, "message": f"Starting slideshow for playlist '{target_playlist.get('name')}'."})
     except Exception as e:
         logger.info(f"Error starting playlist: {e}")
-        return jsonify({"success": False, "message": "Erreur interne du serveur."}), 500
+        return jsonify({"success": False, "message": "Internal server error."}), 500
 
 @app.route('/api/slideshow/restart_standard', methods=['POST'])
 def restart_standard_slideshow():
@@ -1964,7 +1964,7 @@ def toggle_sleep_api():
         if is_display_process_running():
             logger.info("API toggle_sleep: slideshow running -> stopping.")
             stop_display_process()
-            message = "Diaporama mis en veille."
+            message = "Slideshow paused."
         else:
             logger.info("API toggle_sleep: slideshow stopped -> starting.")
             start_display_process()
@@ -1990,7 +1990,7 @@ def create_playlist():
     name = data.get('name')
     music_file = data.get('music_file') # This line must remain outside the 'if' block.
     if not name or not name.strip():
-        return jsonify({"success": False, "message": "Le nom de la playlist est requis."}), 400
+        return jsonify({"success": False, "message": "The playlist name is required."}), 400
 
     playlists = load_playlists()
     
@@ -2056,10 +2056,10 @@ def delete_music_file(filename):
             logger.info(f"🎵 Music deleted: {filename}")
             return jsonify({"success": True, "message": f"File '{filename}' deleted successfully."})
         except Exception as e:
-            return jsonify({"success": False, "message": f"Erreur lors de la suppression : {str(e)}"}), 500
+            return jsonify({"success": False, "message": f"Error while deleting: {str(e)}"}), 500
     else:
         logger.warning(f"❌ Attempt to delete missing file: {music_path}")
-        return jsonify({"success": False, "message": "Fichier introuvable."}), 404
+        return jsonify({"success": False, "message": "File not found."}), 404
 
 @app.route('/api/upload_music', methods=['POST'])
 @login_required
@@ -2092,7 +2092,7 @@ def delete_playlist(playlist_id):
 
 @app.route('/api/playlists/<playlist_id>/rename', methods=['POST'])
 def rename_playlist(playlist_id):
-    """Renomme une playlist."""
+    """Renames a playlist."""
     data = request.get_json()
     new_name = data.get('name')
     if not new_name or not new_name.strip():
@@ -2119,7 +2119,7 @@ def add_photo_to_playlist(playlist_id):
     data = request.get_json()
     photo_path = data.get('photo_path')
     if not photo_path:
-        return jsonify({"success": False, "message": "Chemin de la photo manquant."}), 400
+        return jsonify({"success": False, "message": "Missing photo path."}), 400
 
     playlists = load_playlists()
     for playlist in playlists:
@@ -2181,7 +2181,7 @@ def reorder_playlist(playlist_id):
 
     except Exception as e:
         logger.info(f"Error reordering the playlist: {e}")
-        return jsonify({"success": False, "message": "Erreur interne du serveur."}), 500
+        return jsonify({"success": False, "message": "Internal server error."}), 500
 
 
 
@@ -2237,7 +2237,7 @@ def play_source_as_playlist(source_name):
     source_dir = PREPARED_DIR / source_name
     source_label = get_photo_source_labels([source_name])[source_name]
     if not source_dir.is_dir():
-        return jsonify({"success": False, "message": f"La source '{source_label}' n'existe pas."}), 404
+        return jsonify({"success": False, "message": f"Source '{source_label}' does not exist."}), 404
 
     photos = [
         f"{source_name}/{f.name}" for f in source_dir.iterdir() 
@@ -2245,7 +2245,7 @@ def play_source_as_playlist(source_name):
     ]
 
     if not photos:
-        return jsonify({"success": False, "message": f"La source '{source_label}' est vide."}), 400
+        return jsonify({"success": False, "message": f"Source '{source_label}' is empty."}), 400
 
     playlist_data = {"name": f"Source: {source_label}", "photos": photos}
     
@@ -2257,9 +2257,9 @@ def play_source_as_playlist(source_name):
         time.sleep(1.5) # Allow a little more time for shutdown.
         start_display_process()
         
-        return jsonify({"success": True, "message": f"Lancement du diaporama pour la source '{source_label}'."})
+        return jsonify({"success": True, "message": f"Starting slideshow for source '{source_label}'."})
     except Exception as e:
-        return jsonify({"success": False, "message": f"Erreur lors du lancement de la playlist source: {e}"}), 500
+        return jsonify({"success": False, "message": f"Error starting the source playlist: {e}"}), 500
 
 @app.route('/api/sources/toggle', methods=['POST'])
 def toggle_source():
@@ -2281,7 +2281,7 @@ def toggle_source():
     try:
         config = load_config()
         original_sources = config.get('display_sources', [])
-        app.logger.info(f"Sources avant modification : {original_sources}")
+        app.logger.info(f"Sources before modification: {original_sources}")
         display_sources = set(original_sources)
 
         if state == 'on':
@@ -2303,7 +2303,7 @@ def toggle_source():
         return jsonify({"success": True, "message": f"Source '{source_label}' {action_msg}. The change will be applied to the slideshow."})
     except Exception as e:
         app.logger.error(f"Error in toggle_source: {e}", exc_info=True)
-        return jsonify({"success": False, "message": f"Erreur lors de la modification de la source : {e}"}), 500
+        return jsonify({"success": False, "message": f"Error while updating the source: {e}"}), 500
 
 @app.route('/api/slideshow/set_duration', methods=['POST'])
 def set_slideshow_duration():
@@ -2331,14 +2331,14 @@ def set_slideshow_duration():
         # Restart the slideshow to apply the new duration.
         if is_display_process_running():
             stop_display_process()
-            time.sleep(1) # Laisser le temps au processus de se terminer
+            time.sleep(1) # Give the process time to finish
         
         start_display_process()
         
         return jsonify({"success": True, "message": f"Display duration set to {duration} seconds."})
     except Exception as e:
         app.logger.error(f"Error changing the display duration: {e}", exc_info=True)
-        return jsonify({"success": False, "message": f"Erreur interne du serveur : {e}"}), 500
+        return jsonify({"success": False, "message": f"Internal server error: {e}"}), 500
 
 def _display_pid_file():
     """Return the PID file of the display process matching the current run mode."""
@@ -2357,7 +2357,7 @@ def _display_status_file():
 def _send_slideshow_command(command, sig):
     """Send display-process controls through POSIX signals or the cross-platform command queue."""
     if not is_display_process_running():
-        return jsonify({"success": False, "message": "Le diaporama n'est pas en cours."}), 404
+        return jsonify({"success": False, "message": "The slideshow is not running."}), 404
     try:
         if IS_LINUX:
             with _display_pid_file().open("r", encoding="utf-8") as pid_file:
@@ -2370,7 +2370,7 @@ def _send_slideshow_command(command, sig):
             enqueue_slideshow_command(command, process=process)
         return jsonify({"success": True})
     except (OSError, ValueError) as e:
-        return jsonify({"success": False, "message": f"Impossible de communiquer avec le diaporama : {e}"}), 500
+        return jsonify({"success": False, "message": f"Unable to communicate with the slideshow: {e}"}), 500
 
 @app.route('/api/slideshow/next', methods=['POST'])
 def slideshow_next():
@@ -2431,14 +2431,14 @@ def set_app_mode_route():
     effective = switch_app_mode(new_mode)
     if effective != new_mode:
         return jsonify({"success": False,
-                        "message": "Mode d'exécution invalide."}), 400
+                        "message": "Invalid run mode."}), 400
     return jsonify({"success": True, "app_mode": effective})
 
 @app.route('/api/get_available_resolutions')
 @login_required
 def get_available_resolutions():
     """
-    Récupère les résolutions disponibles pour la sortie d'affichage principale.
+    Retrieves the resolutions available for the main display output.
     """
     try:
         output_name = get_display_output_name()
@@ -2471,14 +2471,14 @@ def get_available_resolutions():
 @login_required
 def set_resolution():
     """
-    Applique une nouvelle résolution à l'écran et la sauvegarde dans la configuration.
+    Applies a new resolution to the screen and saves it to the configuration.
     """
     data = request.get_json()
     width = data.get('width')
     height = data.get('height')
 
     if not width or not height:
-        return jsonify({"success": False, "message": "Largeur et hauteur requises."}), 400
+        return jsonify({"success": False, "message": "Width and height are required."}), 400
 
     try:
         output_name = get_display_output_name()
@@ -2539,16 +2539,16 @@ def get_smart_plug_status():
         # Handle authentication errors specifically to provide better feedback.
         if e.response.status_code == 401:
             return jsonify({"status": "error", "message": "Error 401: Unauthorized. Check your Home Assistant access token."})
-        return jsonify({"status": "error", "message": f"Erreur HTTP: {str(e)}"})
+        return jsonify({"status": "error", "message": f"HTTP error: {str(e)}"})
     except requests.exceptions.RequestException as e:
         # Return a more explicit error.
-        return jsonify({"status": "error", "message": f"Erreur de connexion: {str(e)}"})
+        return jsonify({"status": "error", "message": f"Connection error: {str(e)}"})
 
 @app.route('/get_current_resolution')
 @login_required
 def get_current_resolution_route():
     """
-    Endpoint pour récupérer la résolution de l'écran si le diaporama est actif.
+    Endpoint to get the screen resolution when the slideshow is active.
     """
     width, height = get_screen_resolution()
     
@@ -2655,7 +2655,7 @@ def get_wifi_status():
     # Quickly check whether the Wi-Fi interface exists on the system to avoid running
     # a slow or blocking nmcli command when Wi-Fi is unavailable (e.g. on Pi 2).
     if not os.path.exists(f"/sys/class/net/{interface}"):
-        return {"is_connected": False, "ssid": "N/A (Pas de carte Wi-Fi)", "ip_address": "N/A"}
+        return {"is_connected": False, "ssid": "N/A (No Wi-Fi card)", "ip_address": "N/A"}
 
     try:
         # Optimized command to retrieve all information at once in terse mode (-t).
@@ -2681,7 +2681,7 @@ def get_wifi_status():
 
     except (FileNotFoundError, subprocess.CalledProcessError, subprocess.TimeoutExpired, IndexError, ValueError) as e:
         logger.info(f"Error retrieving Wi-Fi status: {e}")
-        return {"is_connected": False, "ssid": "Erreur", "ip_address": "N/A"}
+        return {"is_connected": False, "ssid": "Error", "ip_address": "N/A"}
 
 @app.route('/api/wifi_status')
 @login_required
@@ -2723,7 +2723,7 @@ def get_interface_status_api(interface_name):
     """Return the status of a specific network interface."""
     # Validate the interface name for security.
     if not re.match(r'^[a-zA-Z0-9-]+$', interface_name):
-        return jsonify({"success": False, "message": "Nom d'interface invalide."}), 400
+        return jsonify({"success": False, "message": "Invalid interface name."}), 400
     
     status = get_interface_status(interface_name)
     return jsonify({"success": True, **status})
@@ -2740,14 +2740,14 @@ def set_interface_state_api():
         return jsonify({"success": False, "message": "Invalid data."}), 400
     
     if not re.match(r'^[a-zA-Z0-9-]+$', interface_name):
-        return jsonify({"success": False, "message": "Nom d'interface invalide."}), 400
+        return jsonify({"success": False, "message": "Invalid interface name."}), 400
 
     try:
         set_interface_state(interface_name, state)
         return jsonify({"success": True, "message": f"Interface {interface_name} set to '{state}'."})
     except Exception as e:
         return jsonify({"success": False, "message": str(e)}), 500
-# --- Lancement de l'application ---
+# --- Application startup ---
 
 @app.route('/api/backup_settings')
 @login_required
@@ -2790,8 +2790,8 @@ def restore_settings_api():
 
 def get_cpu_temperature():
     """
-    Tente de récupérer la température du CPU en utilisant plusieurs méthodes.
-    Retourne la température formatée ou "N/A" en cas d'échec.
+    Attempts to read the CPU temperature using several methods.
+    Returns the formatted temperature or "N/A" on failure.
     """
     # Method 1: vcgencmd (Raspberry Pi-specific).
     try:
@@ -2896,7 +2896,7 @@ def get_logs_api():
     
     log_info = LOG_FILES_MAP.get(log_type)
     if not log_info:
-        return jsonify({"success": False, "message": "Type de log invalide."})
+        return jsonify({"success": False, "message": "Invalid log type."})
 
     log_file_path = log_info['path']
 
@@ -2922,13 +2922,13 @@ def clear_logs_api():
 
     log_info = LOG_FILES_MAP.get(log_type)
     if not log_info:
-        return jsonify({"success": False, "message": "Type de log invalide."}), 400
+        return jsonify({"success": False, "message": "Invalid log type."}), 400
     log_file_path = log_info['path']
 
     try:
         if os.path.exists(log_file_path):
             with open(log_file_path, 'w') as f:
-                f.truncate(0) # Efface le contenu du fichier
+                f.truncate(0) # Clear the file contents
             return jsonify({"success": True, "message": f"Log '{log_type}' cleared."})
         else:
             return jsonify({"success": False, "message": f"Log file '{log_file_path}' not found."})
@@ -2950,7 +2950,7 @@ def expand_filesystem():
         script_path = Path(app.root_path) / 'utils' / 'expand_filesystem.sh'
 
         if not script_path.exists():
-            yield stream_event({"type": "error", "message": "Le script 'utils/expand_filesystem.sh' est introuvable."})
+            yield stream_event({"type": "error", "message": "The script 'utils/expand_filesystem.sh' was not found."})
             return
 
         try:
@@ -3001,7 +3001,7 @@ def get_tide_info_api():
         
         last_update_iso = cache_data.get('timestamp')
         last_update_dt = datetime.fromisoformat(last_update_iso)
-        last_update_str = last_update_dt.strftime('%d/%m/%Y à %H:%M:%S')
+        last_update_str = last_update_dt.strftime('%d/%m/%Y at %H:%M:%S')
         api_status = "OK"
         formatted_tides = []
 
@@ -3018,26 +3018,25 @@ def get_tide_info_api():
         else:
             today = datetime.now().date()
             tomorrow = today + timedelta(days=1)
-            day_map = {'Mon':'Lun', 'Tue':'Mar', 'Wed':'Mer', 'Thu':'Jeu', 'Fri':'Ven', 'Sat':'Sam', 'Sun':'Dim'}
 
             # Use only the next five tides for the web display.
             for tide in tides_data[:5]:
                 tide_dt = datetime.fromisoformat(tide['time']).astimezone()
                 tide_date = tide_dt.date()
 
-                if tide_date == today: day_str = "Aujourd'hui"
-                elif tide_date == tomorrow: day_str = "Demain"
-                else: day_str = day_map.get(tide_dt.strftime('%a'), tide_dt.strftime('%a'))
+                if tide_date == today: day_str = "Today"
+                elif tide_date == tomorrow: day_str = "Tomorrow"
+                else: day_str = tide_dt.strftime('%a')
 
                 formatted_tides.append({
-                    "type": "Pleine Mer" if tide['type'] == 'high' else "Basse Mer",
+                    "type": "High Tide" if tide['type'] == 'high' else "Low Tide",
                     "time": f"{day_str} at {tide_dt.strftime('%H:%M')}",
                     "height": f"{tide['height']:.2f}m"
                 })
 
         return jsonify({"success": True, "last_update": last_update_str, "tides": formatted_tides, "api_status": api_status})
     except (json.JSONDecodeError, KeyError, Exception) as e:
-        return jsonify({"success": False, "message": f"Erreur lecture du cache: {str(e)}"})
+        return jsonify({"success": False, "message": f"Error reading cache: {str(e)}"})
 
 @app.route('/api/apply_filter', methods=['POST'])
 @login_required
@@ -3048,7 +3047,7 @@ def apply_filter_api():
     filter_name = data.get('filter')
 
     if not photo_relative_path or not filter_name:
-        return jsonify({"success": False, "message": "Chemin de la photo ou nom du filtre manquant."}), 400
+        return jsonify({"success": False, "message": "Missing photo path or filter name."}), 400
 
     # The relative path has the form 'source/photo_name.jpg'.
     photo_full_path = PREPARED_DIR / photo_relative_path
@@ -3083,11 +3082,11 @@ def apply_filter_api():
         # The path is unchanged, but return it to force the browser cache to refresh.
         new_url = url_for('static', filename=to_static_url_path(f'prepared/{photo_relative_path}'))
         return jsonify({"success": True, "message": "Filter applied!", "new_path": new_url})
-    except ValueError as e: # Pour les noms de filtres invalides
+    except ValueError as e: # For invalid filter names
         return jsonify({"success": False, "message": str(e)}), 400
     except Exception as e:
         logger.info(f"Error applying filter: {e}")
-        return jsonify({"success": False, "message": f"Erreur interne du serveur : {e}"}), 500
+        return jsonify({"success": False, "message": f"Internal server error: {e}"}), 500
 
 @app.route('/api/photo_crop', methods=['GET', 'POST'])
 @login_required
@@ -3220,7 +3219,7 @@ def toggle_favorite():
     photo_relative_path = data.get('photo')
 
     if not photo_relative_path:
-        return jsonify({"success": False, "message": "Chemin de la photo manquant."}), 400
+        return jsonify({"success": False, "message": "Missing photo path."}), 400
 
     favorites = load_favorites()
     is_currently_favorite = photo_relative_path in favorites
@@ -3243,7 +3242,7 @@ def set_polaroid_text():
     text = data.get('text', '')
 
     if not photo_relative_path:
-        return jsonify({"success": False, "message": "Chemin de la photo manquant."}), 400
+        return jsonify({"success": False, "message": "Missing photo path."}), 400
 
     try:
         # Build the path to the Polaroid version of the image.
@@ -3253,7 +3252,7 @@ def set_polaroid_text():
         polaroid_full_path = PREPARED_DIR / polaroid_relative_path
 
         if not polaroid_full_path.exists():
-             return jsonify({"success": False, "message": "La version Polaroid de cette photo n'existe pas."}), 404
+             return jsonify({"success": False, "message": "The Polaroid version of this photo does not exist."}), 404
 
         # Call the function to add the text.
         add_text_to_polaroid(str(polaroid_full_path), text)
@@ -3268,7 +3267,7 @@ def set_polaroid_text():
 
         return jsonify({"success": True, "message": "Text updated."})
     except Exception as e:
-        return jsonify({"success": False, "message": f"Erreur interne du serveur : {e}"}), 500
+        return jsonify({"success": False, "message": f"Internal server error: {e}"}), 500
 
 @app.route('/api/set_image_text', methods=['POST'])
 @login_required
@@ -3279,7 +3278,7 @@ def set_image_text():
     text = data.get('text', '')
 
     if not photo_relative_path:
-        return jsonify({"success": False, "message": "Chemin de la photo manquant."}), 400
+        return jsonify({"success": False, "message": "Missing photo path."}), 400
 
     try:
         # The relative path has the form 'source/photo_name.jpg'.
@@ -3304,7 +3303,7 @@ def set_image_text():
 
         return jsonify({"success": True, "message": "Text updated."})
     except Exception as e:
-        return jsonify({"success": False, "message": f"Erreur interne du serveur : {e}"}), 500
+        return jsonify({"success": False, "message": f"Internal server error: {e}"}), 500
 
 @app.route('/api/scan_wifi', methods=['GET'])
 @login_required
@@ -3362,19 +3361,19 @@ def scan_wifi():
     except FileNotFoundError:
         return jsonify({"success": False, "message": "The 'nmcli' command was not found. Is NetworkManager installed and running?"}), 500
     except subprocess.CalledProcessError as e:
-        return jsonify({"success": False, "message": f"Erreur lors du scan Wi-Fi : {e.stderr}"}), 500
+        return jsonify({"success": False, "message": f"Error during Wi-Fi scan: {e.stderr}"}), 500
     except subprocess.TimeoutExpired:
-        return jsonify({"success": False, "message": "Le scan Wi-Fi a pris trop de temps (timeout)."}), 500
+        return jsonify({"success": False, "message": "The Wi-Fi scan timed out."}), 500
     except Exception as e:
-        return jsonify({"success": False, "message": f"Erreur inattendue : {str(e)}"}), 500
+        return jsonify({"success": False, "message": f"Unexpected error: {str(e)}"}), 500
 
 
 def migrate_guest_folders():
-    """Migrate the legacy 'invites' and 'invités' directories to the internal 'guests' source directory."""
+    """Migrate the legacy invite directories to the internal 'guests' source directory."""
     base_photos = BASE_DIR / "static" / "photos"
     base_prepared = BASE_DIR / "static" / "prepared"
     target_name = "guests"
-    legacy_names = ["invites", "invités"]
+    legacy_names = ["invites", "invit\u00e9s"]
 
     # Create target directories if they do not exist.
     (base_photos / target_name).mkdir(parents=True, exist_ok=True)
