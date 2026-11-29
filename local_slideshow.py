@@ -434,9 +434,6 @@ def perform_transition(screen, old_image_surface, new_image_path, duration, scre
         fps = 60
     else: # "auto"
         fps = 30 if get_pi_model() in [1, 2, 3] else 60
-    num_frames = int(duration * fps)
-    if num_frames == 0: # Avoid division by zero if duration is too small
-        num_frames = 1
 
     # Load and prepare new image
     try:
@@ -465,12 +462,19 @@ def perform_transition(screen, old_image_surface, new_image_path, duration, scre
         new_surface_small = pygame.transform.scale(new_surface_scaled, (small_width, small_height)).convert()
         temp_surface_small = pygame.Surface((small_width, small_height)).convert()
 
-    i = 0
-    while i <= num_frames:
+    # Drive the transition by elapsed time. A fixed frame count makes slow
+    # software rendering stretch a short fade into several seconds.
+    elapsed = 0.0
+    last_tick = time.monotonic()
+    while True:
         handle_slideshow_events(screen_width)
         if next_photo_requested or previous_photo_requested:
             return new_pil_image
-        progress = i / num_frames # 0.0 to 1.0
+        now = time.monotonic()
+        if not paused:
+            elapsed += now - last_tick
+        last_tick = now
+        progress = min(1.0, elapsed / duration) if duration > 0 else 1.0
 
         if transition_type == "fade":
             alpha = int(255 * progress)
@@ -510,9 +514,9 @@ def perform_transition(screen, old_image_surface, new_image_path, duration, scre
         draw_pause_icon(screen, screen_width, screen_height)
 
         pygame.display.flip()
+        if progress >= 1.0:
+            break
         clock.tick(fps)
-        if not paused:
-            i += 1
 
     # Ensure the new image is fully blitted at the end of the transition
     screen.blit(new_surface_scaled, (0, 0))
@@ -1617,15 +1621,22 @@ def display_photo_with_pan_zoom(screen, pil_image, screen_width, screen_height, 
             draw_pause_icon(screen, screen_width, screen_height)
             pygame.display.flip()
             # Wait in a loop to remain responsive to signals.
+            clock_format = config.get("clock_format", "%H:%M")
             start_sleep = time.time()
+            last_frame_key = None
             while time.time() - start_sleep < display_duration:
                 handle_slideshow_events(screen_width)
 
                 if next_photo_requested or previous_photo_requested: return
-                screen.blit(pygame_image_base, (0, 0))
-                draw_overlay(screen, screen_width, screen_height, config, main_font, photo_metadata)
-                draw_pause_icon(screen, screen_width, screen_height)
-                pygame.display.flip()
+                # Recompositing a full 1920x1200 frame costs about one core on
+                # the Pi's software GL, so only redraw when the overlay changes.
+                frame_key = (datetime.now().strftime(clock_format), paused)
+                if frame_key != last_frame_key:
+                    screen.blit(pygame_image_base, (0, 0))
+                    draw_overlay(screen, screen_width, screen_height, config, main_font, photo_metadata)
+                    draw_pause_icon(screen, screen_width, screen_height)
+                    pygame.display.flip()
+                    last_frame_key = frame_key
                 was_paused = False
                 while paused:
                     config = load_config() # Reload to respond immediately to the button.
@@ -1974,6 +1985,18 @@ def start_slideshow():
         info = pygame.display.Info()
         if IS_LINUX:
             SCREEN_WIDTH, SCREEN_HEIGHT = info.current_w, info.current_h
+            # SDL reports the default output, which is not necessarily the frame
+            # panel once a second monitor is attached. app.py already forces the
+            # configured resolution onto the panel, so render at that size.
+            configured_width = int(config.get("display_width") or 0)
+            configured_height = int(config.get("display_height") or 0)
+            if configured_width > 0 and configured_height > 0:
+                if (configured_width, configured_height) != (SCREEN_WIDTH, SCREEN_HEIGHT):
+                    logger.info(
+                        "[startup] SDL default output is %sx%s; using the configured %sx%s",
+                        SCREEN_WIDTH, SCREEN_HEIGHT, configured_width, configured_height,
+                    )
+                SCREEN_WIDTH, SCREEN_HEIGHT = configured_width, configured_height
         else:
             SCREEN_WIDTH, SCREEN_HEIGHT = get_pygame_display_size()
         logger.debug(f"📸 Screen resolution detected: {SCREEN_WIDTH}x{SCREEN_HEIGHT}")
@@ -1993,6 +2016,7 @@ def start_slideshow():
         logger.info(f"✅ Display created successfully: {screen.get_size()}")
 
         # --- Startup splash: show a photo right away while the playlist builds.
+        splash_photo = None
         try:
             splash_path = None
             try:
@@ -2030,6 +2054,7 @@ def start_slideshow():
                         splash_image.tobytes(), splash_image.size, "RGB")
                     screen.blit(splash_surface, (0, 0))
                     pygame.display.flip()
+                    splash_photo = splash_path
                     logger.info("[startup] splash photo shown at %.1fs (%.1fs before playlist ready)",
                                 time.monotonic() - _t0,
                                 time.monotonic() - _t0)
@@ -2166,6 +2191,14 @@ def start_slideshow():
                 if recent:
                     playlist.sort(key=lambda path: path in recent)
                 _cycle_state['recent'] = []
+                # The startup splash is already on screen, so open the cycle with
+                # it instead of jumping straight to a different photo.
+                if splash_photo is not None and playlist:
+                    splash_key = os.path.realpath(str(splash_photo))
+                    playlist = [p for p in playlist
+                                if os.path.realpath(str(p)) != splash_key]
+                    playlist.insert(0, str(splash_photo))
+                    splash_photo = None
                 logger.info(f'New playlist cycle: {len(playlist)} photos shuffled')
             
             # --- Load the font on every iteration ---

@@ -241,7 +241,7 @@ sudo -u "$REAL_USER" python3 "$INSTALL_DIR/scripts/configure_auto_frame.py" --ho
 # Configure window rules so mpv videos appear in the foreground.
 if ! grep -q 'app_id="mpv"' "$SWAY_CONFIG_FILE" 2>/dev/null; then
     echo 'for_window [app_id="mpv"] floating enable, border none, fullscreen enable' >> "$SWAY_CONFIG_FILE"
-    echo 'for_window [class="python3"] floating enable, border none, fullscreen enable' >> "$SWAY_CONFIG_FILE"
+    echo 'for_window [class="local_slideshow.py"] fullscreen enable' >> "$SWAY_CONFIG_FILE"
 fi
 
 echo "=== [12/12] Installation complete ==="
